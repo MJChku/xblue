@@ -14,6 +14,20 @@ It does not call OpenROAD's global or detailed router, and it does not read rout
 
 Runs are deterministic. The same input and seed give a byte-identical DEF at any thread count.
 
+## Results
+
+Chisel BOOM `BoomCore` on ASAP7: 263,936 standard cells (25,228 flops), 269,697 nets, no macros. Both routers start from the same placed and timing-repaired design.
+
+| Router | Threads | Routing wall | DRC markers | Opens | Shorts | Wirelength (µm) | Vias |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| OpenROAD (global + detailed route) | 8 | 4,037 s | 1,566 | 0 | 0 | 1,366,393 | 2,636,143 |
+| **blue-route** | 16 | **165 s** | **1** | 0 | 0 | 1,373,911 | **2,129,481** |
+
+- **DRC markers** are counted by OpenROAD's `drt::check_drc` over the whole die (tiled, deduplicated). OpenROAD's detailed router reports 0 internally on this run.
+- The OpenROAD time is global routing with timing repair (1,023 s) plus detailed routing (3,014 s).
+- blue-route's one remaining marker is an M5 corner-spacing case its rule model does not yet cover; the fix is in progress.
+- These results were measured with the current development version; the code update in this directory follows.
+
 ## Requirements
 
 - Linux on x86-64
