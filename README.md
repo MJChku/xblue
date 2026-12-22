@@ -110,5 +110,7 @@ The router (C++17, OpenMP; no Lean needed):
 
 ```sh
 cd BlueRoute && make -j16 brx
-./brx --lef TECH.lef --lef CELLS.lef --def placed.def --out routed.def --threads 16
+./brx --lef-dir /path/to/asap7/lef --def placed.def --out routed.def --threads 16
 ```
+
+To use it inside an OpenROAD-flow-scripts flow instead of TritonRoute, see [BlueRoute/README.md](BlueRoute/README.md#run).

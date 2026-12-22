@@ -37,7 +37,7 @@ Chisel BOOM `BoomCore` on ASAP7: 263,936 standard cells (25,228 flops), 269,697 
   - `asap7_tech_1x_201209.lef`
   - `asap7sc7p5t_28_R_1x_220121a.lef`
 
-No Python, no OpenROAD, and no pre-converted files are needed at run time.
+No Python, no OpenROAD, and no pre-converted files are needed to run brx on its own. The ORFS hook needs ORFS.
 
 ## Build
 
@@ -48,14 +48,45 @@ ASAP7_LEF_DIR=/path/to/asap7/lef make test        # unit tests, plus native-read
 
 ## Run
 
+There are two ways to use blue-route: inside an OpenROAD-flow-scripts (ORFS) flow, or on its own on a placed DEF.
+
+### In OpenROAD-flow-scripts
+
+Tested with the ORFS `gcd` and `aes` ASAP7 designs, from synthesis to final GDS.
+
+For an ORFS ASAP7 design, add two lines to the design's `config.mk` (or pass them on the `make` command line):
+
+```make
+export BRX = /path/to/BlueRoute/brx
+export PRE_DETAIL_ROUTE_TCL = /path/to/BlueRoute/orfs/brx_route.tcl
+```
+
+Then run the flow as usual, for example `make DESIGN_CONFIG=./designs/asap7/aes/config.mk`. The hook replaces TritonRoute in step `5_2_route`:
+
+1. ORFS loads `5_1_grt.odb` (placed, timing-repaired, globally routed).
+2. The hook writes it as DEF and routes it with brx, using `NUM_CORES` threads and the design's LEFs (`TECH_LEF`, `SC_LEF`, `ADDITIONAL_LEFS`).
+3. It builds `results/.../5_2_route.odb` from the routed DEF.
+4. ORFS continues with fill, final reports and GDS as usual.
+
+The brx log is `logs/.../5_2_brx.log`, and the routed DEF stays in the results directory as `5_2_brx_routed.def`.
+
+### Standalone
+
 ```sh
-./brx --lef asap7_tech_1x_201209.lef --lef asap7sc7p5t_28_R_1x_220121a.lef \
-      --def placed.def --out routed.def --threads 16 --seed 701
+./brx --lef-dir /path/to/asap7/lef --def placed.def --out routed.def --threads 16
+```
+
+`--lef-dir` reads the technology LEF from the directory, plus only the cell and macro LEFs that the DEF places. To list LEF files yourself, use `--lef FILE` once per file, technology LEF first:
+
+```sh
+./brx --lef asap7_tech_1x_201209.lef --lef asap7sc7p5t_28_R_1x_220121a.lef [--lef macro.lef ...] \
+      --def placed.def --out routed.def --threads 16
 ```
 
 - `--threads` is 1 to 128, and defaults to 1. The output is the same for any thread count.
 - `--seed` defaults to 701.
-- The input is a placed DEF with no signal routing. A net that already has signal routing stops the run with an error naming that net, and nothing is written.
+- `./brx --help` lists the options.
+- The input is a placed DEF with no signal routing, such as ORFS's `5_1_grt` or `4_cts` result written with `write_def`. A net that already has signal routing stops the run with an error naming that net, and nothing is written.
 - The reader keeps fixed power routing, special vias, blockages, IO ports and nondefault rules.
 - The output keeps everything in the input DEF, and adds the routing of every signal net.
 - A run prints the input-read time separately; it is about 6 s for `BoomCore`.
