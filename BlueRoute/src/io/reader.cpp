@@ -33,29 +33,30 @@ void Reader::next() {
       ++cursor;
   }
   start = cursor;
-  token.clear();
+  token = {};
   if (eof())
     return;
   char ch = text[cursor++];
   if (ch == '"') {
-    token += ch;
+    // The token is the quoted text verbatim, escapes included.
     while (cursor < text.size()) {
       char c = text[cursor++];
-      token += c;
       line += c == '\n';
-      if (c == '"')
+      if (c == '"') {
+        token = std::string_view(text).substr(start, cursor - start);
         return;
+      }
       if (c == '\\' && cursor < text.size())
-        token += text[cursor++];
+        ++cursor;
     }
     error("unterminated quoted string");
   }
   if (ch == '(' || ch == ')' || ch == ';') {
-    token += ch;
+    token = std::string_view(text).substr(start, 1);
     return;
   }
-  // Copy ordinary spans in one operation. Backslashes quote exactly the
-  // following byte, including whitespace and delimiters.
+  // Ordinary spans need no copy. Backslashes quote exactly the following
+  // byte, including whitespace and delimiters.
   static const auto special = [] {
     std::array<bool, 256> table{};
     for (unsigned i = 0; i < table.size(); ++i)
@@ -63,22 +64,28 @@ void Reader::next() {
     return table;
   }();
   cursor = start;
+  while (cursor < text.size() && !special[static_cast<unsigned char>(text[cursor])])
+    ++cursor;
+  if (cursor == text.size() || text[cursor] != '\\') {
+    token = std::string_view(text).substr(start, cursor - start);
+    return;
+  }
+  escaped.assign(text, start, cursor - start);
   do {
+    if (++cursor == text.size())
+      error("incomplete name escape");
+    escaped += text[cursor++];
     size_t begin = cursor;
     while (cursor < text.size() && !special[static_cast<unsigned char>(text[cursor])])
       ++cursor;
-    token.append(text, begin, cursor - begin);
-    if (cursor == text.size() || text[cursor] != '\\')
-      break;
-    if (++cursor == text.size())
-      error("incomplete name escape");
-    token += text[cursor++];
-  } while (cursor < text.size());
+    escaped.append(text, begin, cursor - begin);
+  } while (cursor < text.size() && text[cursor] == '\\');
+  token = escaped;
 }
 string Reader::take() {
   if (eof())
     error("unexpected end of file");
-  string t = std::move(token);
+  string t(token);
   next();
   return t;
 }
@@ -90,21 +97,22 @@ bool Reader::accept(std::string_view s) {
 }
 void Reader::expect(std::string_view s) {
   if (!accept(s))
-    error("expected " + string(s) + ", found '" + token + "'");
+    error("expected " + string(s) + ", found '" + string(token) + "'");
 }
 int Reader::integer() {
   int n;
   auto [end, err] = std::from_chars(token.data(), token.data() + token.size(), n);
   if (err != std::errc{} || end != token.data() + token.size() || n < -100000000 || n > 100000000)
-    error("invalid or out-of-range integer '" + token + "'");
+    error("invalid or out-of-range integer '" + string(token) + "'");
   next();
   return n;
 }
 int Reader::nm() {
+  string t(token);
   char *end = nullptr;
-  double n = std::strtod(token.c_str(), &end);
-  if (token.empty() || *end || !std::isfinite(n) || std::abs(n) > 100000)
-    error("invalid LEF distance '" + token + "'");
+  double n = std::strtod(t.c_str(), &end);
+  if (t.empty() || *end || !std::isfinite(n) || std::abs(n) > 100000)
+    error("invalid LEF distance '" + t + "'");
   next();
   return static_cast<int>(std::nearbyint(n * 1000));
 }

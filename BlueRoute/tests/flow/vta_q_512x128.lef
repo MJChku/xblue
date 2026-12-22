@@ -1,0 +1,2356 @@
+VERSION 5.8 ;
+BUSBITCHARS "[]" ;
+DIVIDERCHAR "/" ;
+
+MACRO vta_q_512x128
+    CLASS BLOCK ;
+    SIZE 86 BY 53.5 ;
+    SYMMETRY X Y R90 ;
+    SITE asap7sc7p5t ;
+    PIN PORT_R_CLK
+        DIRECTION INPUT ; 
+        USE CLOCK ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 0.048 0.024 0.072 ;
+        END
+    END PORT_R_CLK
+    PIN PORT_R_ADDR[0]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 0.192 0.024 0.216 ;
+        END
+    END PORT_R_ADDR[0]
+    PIN PORT_R_ADDR[1]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 0.336 0.024 0.36 ;
+        END
+    END PORT_R_ADDR[1]
+    PIN PORT_R_ADDR[2]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 0.48 0.024 0.504 ;
+        END
+    END PORT_R_ADDR[2]
+    PIN PORT_R_ADDR[3]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 0.624 0.024 0.648 ;
+        END
+    END PORT_R_ADDR[3]
+    PIN PORT_R_ADDR[4]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 0.768 0.024 0.792 ;
+        END
+    END PORT_R_ADDR[4]
+    PIN PORT_R_ADDR[5]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 0.912 0.024 0.936 ;
+        END
+    END PORT_R_ADDR[5]
+    PIN PORT_R_ADDR[6]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 1.056 0.024 1.08 ;
+        END
+    END PORT_R_ADDR[6]
+    PIN PORT_R_ADDR[7]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 1.2 0.024 1.224 ;
+        END
+    END PORT_R_ADDR[7]
+    PIN PORT_R_ADDR[8]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 1.344 0.024 1.368 ;
+        END
+    END PORT_R_ADDR[8]
+    PIN PORT_R_RD_DATA[0]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 1.488 0.024 1.512 ;
+        END
+    END PORT_R_RD_DATA[0]
+    PIN PORT_R_RD_DATA[1]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 1.632 0.024 1.656 ;
+        END
+    END PORT_R_RD_DATA[1]
+    PIN PORT_R_RD_DATA[2]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 1.776 0.024 1.8 ;
+        END
+    END PORT_R_RD_DATA[2]
+    PIN PORT_R_RD_DATA[3]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 1.92 0.024 1.944 ;
+        END
+    END PORT_R_RD_DATA[3]
+    PIN PORT_R_RD_DATA[4]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 2.064 0.024 2.088 ;
+        END
+    END PORT_R_RD_DATA[4]
+    PIN PORT_R_RD_DATA[5]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 2.208 0.024 2.232 ;
+        END
+    END PORT_R_RD_DATA[5]
+    PIN PORT_R_RD_DATA[6]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 2.352 0.024 2.376 ;
+        END
+    END PORT_R_RD_DATA[6]
+    PIN PORT_R_RD_DATA[7]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 2.496 0.024 2.52 ;
+        END
+    END PORT_R_RD_DATA[7]
+    PIN PORT_R_RD_DATA[8]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 2.64 0.024 2.664 ;
+        END
+    END PORT_R_RD_DATA[8]
+    PIN PORT_R_RD_DATA[9]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 2.784 0.024 2.808 ;
+        END
+    END PORT_R_RD_DATA[9]
+    PIN PORT_R_RD_DATA[10]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 2.928 0.024 2.952 ;
+        END
+    END PORT_R_RD_DATA[10]
+    PIN PORT_R_RD_DATA[11]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 3.072 0.024 3.096 ;
+        END
+    END PORT_R_RD_DATA[11]
+    PIN PORT_R_RD_DATA[12]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 3.216 0.024 3.24 ;
+        END
+    END PORT_R_RD_DATA[12]
+    PIN PORT_R_RD_DATA[13]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 3.36 0.024 3.384 ;
+        END
+    END PORT_R_RD_DATA[13]
+    PIN PORT_R_RD_DATA[14]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 3.504 0.024 3.528 ;
+        END
+    END PORT_R_RD_DATA[14]
+    PIN PORT_R_RD_DATA[15]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 3.648 0.024 3.672 ;
+        END
+    END PORT_R_RD_DATA[15]
+    PIN PORT_R_RD_DATA[16]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 3.792 0.024 3.816 ;
+        END
+    END PORT_R_RD_DATA[16]
+    PIN PORT_R_RD_DATA[17]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 3.936 0.024 3.96 ;
+        END
+    END PORT_R_RD_DATA[17]
+    PIN PORT_R_RD_DATA[18]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 4.08 0.024 4.104 ;
+        END
+    END PORT_R_RD_DATA[18]
+    PIN PORT_R_RD_DATA[19]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 4.224 0.024 4.248 ;
+        END
+    END PORT_R_RD_DATA[19]
+    PIN PORT_R_RD_DATA[20]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 4.368 0.024 4.392 ;
+        END
+    END PORT_R_RD_DATA[20]
+    PIN PORT_R_RD_DATA[21]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 4.512 0.024 4.536 ;
+        END
+    END PORT_R_RD_DATA[21]
+    PIN PORT_R_RD_DATA[22]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 4.656 0.024 4.68 ;
+        END
+    END PORT_R_RD_DATA[22]
+    PIN PORT_R_RD_DATA[23]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 4.8 0.024 4.824 ;
+        END
+    END PORT_R_RD_DATA[23]
+    PIN PORT_R_RD_DATA[24]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 4.944 0.024 4.968 ;
+        END
+    END PORT_R_RD_DATA[24]
+    PIN PORT_R_RD_DATA[25]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 5.088 0.024 5.112 ;
+        END
+    END PORT_R_RD_DATA[25]
+    PIN PORT_R_RD_DATA[26]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 5.232 0.024 5.256 ;
+        END
+    END PORT_R_RD_DATA[26]
+    PIN PORT_R_RD_DATA[27]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 5.376 0.024 5.4 ;
+        END
+    END PORT_R_RD_DATA[27]
+    PIN PORT_R_RD_DATA[28]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 5.52 0.024 5.544 ;
+        END
+    END PORT_R_RD_DATA[28]
+    PIN PORT_R_RD_DATA[29]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 5.664 0.024 5.688 ;
+        END
+    END PORT_R_RD_DATA[29]
+    PIN PORT_R_RD_DATA[30]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 5.808 0.024 5.832 ;
+        END
+    END PORT_R_RD_DATA[30]
+    PIN PORT_R_RD_DATA[31]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 5.952 0.024 5.976 ;
+        END
+    END PORT_R_RD_DATA[31]
+    PIN PORT_R_RD_DATA[32]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 6.096 0.024 6.12 ;
+        END
+    END PORT_R_RD_DATA[32]
+    PIN PORT_R_RD_DATA[33]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 6.24 0.024 6.264 ;
+        END
+    END PORT_R_RD_DATA[33]
+    PIN PORT_R_RD_DATA[34]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 6.384 0.024 6.408 ;
+        END
+    END PORT_R_RD_DATA[34]
+    PIN PORT_R_RD_DATA[35]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 6.528 0.024 6.552 ;
+        END
+    END PORT_R_RD_DATA[35]
+    PIN PORT_R_RD_DATA[36]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 6.672 0.024 6.696 ;
+        END
+    END PORT_R_RD_DATA[36]
+    PIN PORT_R_RD_DATA[37]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 6.816 0.024 6.84 ;
+        END
+    END PORT_R_RD_DATA[37]
+    PIN PORT_R_RD_DATA[38]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 6.96 0.024 6.984 ;
+        END
+    END PORT_R_RD_DATA[38]
+    PIN PORT_R_RD_DATA[39]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 7.104 0.024 7.128 ;
+        END
+    END PORT_R_RD_DATA[39]
+    PIN PORT_R_RD_DATA[40]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 7.248 0.024 7.272 ;
+        END
+    END PORT_R_RD_DATA[40]
+    PIN PORT_R_RD_DATA[41]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 7.392 0.024 7.416 ;
+        END
+    END PORT_R_RD_DATA[41]
+    PIN PORT_R_RD_DATA[42]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 7.536 0.024 7.56 ;
+        END
+    END PORT_R_RD_DATA[42]
+    PIN PORT_R_RD_DATA[43]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 7.68 0.024 7.704 ;
+        END
+    END PORT_R_RD_DATA[43]
+    PIN PORT_R_RD_DATA[44]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 7.824 0.024 7.848 ;
+        END
+    END PORT_R_RD_DATA[44]
+    PIN PORT_R_RD_DATA[45]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 7.968 0.024 7.992 ;
+        END
+    END PORT_R_RD_DATA[45]
+    PIN PORT_R_RD_DATA[46]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 8.112 0.024 8.136 ;
+        END
+    END PORT_R_RD_DATA[46]
+    PIN PORT_R_RD_DATA[47]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 8.256 0.024 8.28 ;
+        END
+    END PORT_R_RD_DATA[47]
+    PIN PORT_R_RD_DATA[48]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 8.4 0.024 8.424 ;
+        END
+    END PORT_R_RD_DATA[48]
+    PIN PORT_R_RD_DATA[49]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 8.544 0.024 8.568 ;
+        END
+    END PORT_R_RD_DATA[49]
+    PIN PORT_R_RD_DATA[50]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 8.688 0.024 8.712 ;
+        END
+    END PORT_R_RD_DATA[50]
+    PIN PORT_R_RD_DATA[51]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 8.832 0.024 8.856 ;
+        END
+    END PORT_R_RD_DATA[51]
+    PIN PORT_R_RD_DATA[52]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 8.976 0.024 9 ;
+        END
+    END PORT_R_RD_DATA[52]
+    PIN PORT_R_RD_DATA[53]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 9.12 0.024 9.144 ;
+        END
+    END PORT_R_RD_DATA[53]
+    PIN PORT_R_RD_DATA[54]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 9.264 0.024 9.288 ;
+        END
+    END PORT_R_RD_DATA[54]
+    PIN PORT_R_RD_DATA[55]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 9.408 0.024 9.432 ;
+        END
+    END PORT_R_RD_DATA[55]
+    PIN PORT_R_RD_DATA[56]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 9.552 0.024 9.576 ;
+        END
+    END PORT_R_RD_DATA[56]
+    PIN PORT_R_RD_DATA[57]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 9.696 0.024 9.72 ;
+        END
+    END PORT_R_RD_DATA[57]
+    PIN PORT_R_RD_DATA[58]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 9.84 0.024 9.864 ;
+        END
+    END PORT_R_RD_DATA[58]
+    PIN PORT_R_RD_DATA[59]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 9.984 0.024 10.008 ;
+        END
+    END PORT_R_RD_DATA[59]
+    PIN PORT_R_RD_DATA[60]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 10.128 0.024 10.152 ;
+        END
+    END PORT_R_RD_DATA[60]
+    PIN PORT_R_RD_DATA[61]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 10.272 0.024 10.296 ;
+        END
+    END PORT_R_RD_DATA[61]
+    PIN PORT_R_RD_DATA[62]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 10.416 0.024 10.44 ;
+        END
+    END PORT_R_RD_DATA[62]
+    PIN PORT_R_RD_DATA[63]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 10.56 0.024 10.584 ;
+        END
+    END PORT_R_RD_DATA[63]
+    PIN PORT_R_RD_DATA[64]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 10.704 0.024 10.728 ;
+        END
+    END PORT_R_RD_DATA[64]
+    PIN PORT_R_RD_DATA[65]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 10.848 0.024 10.872 ;
+        END
+    END PORT_R_RD_DATA[65]
+    PIN PORT_R_RD_DATA[66]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 10.992 0.024 11.016 ;
+        END
+    END PORT_R_RD_DATA[66]
+    PIN PORT_R_RD_DATA[67]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 11.136 0.024 11.16 ;
+        END
+    END PORT_R_RD_DATA[67]
+    PIN PORT_R_RD_DATA[68]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 11.28 0.024 11.304 ;
+        END
+    END PORT_R_RD_DATA[68]
+    PIN PORT_R_RD_DATA[69]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 11.424 0.024 11.448 ;
+        END
+    END PORT_R_RD_DATA[69]
+    PIN PORT_R_RD_DATA[70]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 11.568 0.024 11.592 ;
+        END
+    END PORT_R_RD_DATA[70]
+    PIN PORT_R_RD_DATA[71]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 11.712 0.024 11.736 ;
+        END
+    END PORT_R_RD_DATA[71]
+    PIN PORT_R_RD_DATA[72]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 11.856 0.024 11.88 ;
+        END
+    END PORT_R_RD_DATA[72]
+    PIN PORT_R_RD_DATA[73]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 12 0.024 12.024 ;
+        END
+    END PORT_R_RD_DATA[73]
+    PIN PORT_R_RD_DATA[74]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 12.144 0.024 12.168 ;
+        END
+    END PORT_R_RD_DATA[74]
+    PIN PORT_R_RD_DATA[75]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 12.288 0.024 12.312 ;
+        END
+    END PORT_R_RD_DATA[75]
+    PIN PORT_R_RD_DATA[76]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 12.432 0.024 12.456 ;
+        END
+    END PORT_R_RD_DATA[76]
+    PIN PORT_R_RD_DATA[77]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 12.576 0.024 12.6 ;
+        END
+    END PORT_R_RD_DATA[77]
+    PIN PORT_R_RD_DATA[78]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 12.72 0.024 12.744 ;
+        END
+    END PORT_R_RD_DATA[78]
+    PIN PORT_R_RD_DATA[79]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 12.864 0.024 12.888 ;
+        END
+    END PORT_R_RD_DATA[79]
+    PIN PORT_R_RD_DATA[80]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 13.008 0.024 13.032 ;
+        END
+    END PORT_R_RD_DATA[80]
+    PIN PORT_R_RD_DATA[81]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 13.152 0.024 13.176 ;
+        END
+    END PORT_R_RD_DATA[81]
+    PIN PORT_R_RD_DATA[82]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 13.296 0.024 13.32 ;
+        END
+    END PORT_R_RD_DATA[82]
+    PIN PORT_R_RD_DATA[83]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 13.44 0.024 13.464 ;
+        END
+    END PORT_R_RD_DATA[83]
+    PIN PORT_R_RD_DATA[84]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 13.584 0.024 13.608 ;
+        END
+    END PORT_R_RD_DATA[84]
+    PIN PORT_R_RD_DATA[85]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 13.728 0.024 13.752 ;
+        END
+    END PORT_R_RD_DATA[85]
+    PIN PORT_R_RD_DATA[86]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 13.872 0.024 13.896 ;
+        END
+    END PORT_R_RD_DATA[86]
+    PIN PORT_R_RD_DATA[87]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 14.016 0.024 14.04 ;
+        END
+    END PORT_R_RD_DATA[87]
+    PIN PORT_R_RD_DATA[88]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 14.16 0.024 14.184 ;
+        END
+    END PORT_R_RD_DATA[88]
+    PIN PORT_R_RD_DATA[89]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 14.304 0.024 14.328 ;
+        END
+    END PORT_R_RD_DATA[89]
+    PIN PORT_R_RD_DATA[90]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 14.448 0.024 14.472 ;
+        END
+    END PORT_R_RD_DATA[90]
+    PIN PORT_R_RD_DATA[91]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 14.592 0.024 14.616 ;
+        END
+    END PORT_R_RD_DATA[91]
+    PIN PORT_R_RD_DATA[92]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 14.736 0.024 14.76 ;
+        END
+    END PORT_R_RD_DATA[92]
+    PIN PORT_R_RD_DATA[93]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 14.88 0.024 14.904 ;
+        END
+    END PORT_R_RD_DATA[93]
+    PIN PORT_R_RD_DATA[94]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 15.024 0.024 15.048 ;
+        END
+    END PORT_R_RD_DATA[94]
+    PIN PORT_R_RD_DATA[95]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 15.168 0.024 15.192 ;
+        END
+    END PORT_R_RD_DATA[95]
+    PIN PORT_R_RD_DATA[96]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 15.312 0.024 15.336 ;
+        END
+    END PORT_R_RD_DATA[96]
+    PIN PORT_R_RD_DATA[97]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 15.456 0.024 15.48 ;
+        END
+    END PORT_R_RD_DATA[97]
+    PIN PORT_R_RD_DATA[98]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 15.6 0.024 15.624 ;
+        END
+    END PORT_R_RD_DATA[98]
+    PIN PORT_R_RD_DATA[99]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 15.744 0.024 15.768 ;
+        END
+    END PORT_R_RD_DATA[99]
+    PIN PORT_R_RD_DATA[100]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 15.888 0.024 15.912 ;
+        END
+    END PORT_R_RD_DATA[100]
+    PIN PORT_R_RD_DATA[101]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 16.032 0.024 16.056 ;
+        END
+    END PORT_R_RD_DATA[101]
+    PIN PORT_R_RD_DATA[102]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 16.176 0.024 16.2 ;
+        END
+    END PORT_R_RD_DATA[102]
+    PIN PORT_R_RD_DATA[103]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 16.32 0.024 16.344 ;
+        END
+    END PORT_R_RD_DATA[103]
+    PIN PORT_R_RD_DATA[104]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 16.464 0.024 16.488 ;
+        END
+    END PORT_R_RD_DATA[104]
+    PIN PORT_R_RD_DATA[105]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 16.608 0.024 16.632 ;
+        END
+    END PORT_R_RD_DATA[105]
+    PIN PORT_R_RD_DATA[106]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 16.752 0.024 16.776 ;
+        END
+    END PORT_R_RD_DATA[106]
+    PIN PORT_R_RD_DATA[107]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 16.896 0.024 16.92 ;
+        END
+    END PORT_R_RD_DATA[107]
+    PIN PORT_R_RD_DATA[108]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 17.04 0.024 17.064 ;
+        END
+    END PORT_R_RD_DATA[108]
+    PIN PORT_R_RD_DATA[109]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 17.184 0.024 17.208 ;
+        END
+    END PORT_R_RD_DATA[109]
+    PIN PORT_R_RD_DATA[110]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 17.328 0.024 17.352 ;
+        END
+    END PORT_R_RD_DATA[110]
+    PIN PORT_R_RD_DATA[111]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 17.472 0.024 17.496 ;
+        END
+    END PORT_R_RD_DATA[111]
+    PIN PORT_R_RD_DATA[112]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 17.616 0.024 17.64 ;
+        END
+    END PORT_R_RD_DATA[112]
+    PIN PORT_R_RD_DATA[113]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 17.76 0.024 17.784 ;
+        END
+    END PORT_R_RD_DATA[113]
+    PIN PORT_R_RD_DATA[114]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 17.904 0.024 17.928 ;
+        END
+    END PORT_R_RD_DATA[114]
+    PIN PORT_R_RD_DATA[115]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 18.048 0.024 18.072 ;
+        END
+    END PORT_R_RD_DATA[115]
+    PIN PORT_R_RD_DATA[116]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 18.192 0.024 18.216 ;
+        END
+    END PORT_R_RD_DATA[116]
+    PIN PORT_R_RD_DATA[117]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 18.336 0.024 18.36 ;
+        END
+    END PORT_R_RD_DATA[117]
+    PIN PORT_R_RD_DATA[118]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 18.48 0.024 18.504 ;
+        END
+    END PORT_R_RD_DATA[118]
+    PIN PORT_R_RD_DATA[119]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 18.624 0.024 18.648 ;
+        END
+    END PORT_R_RD_DATA[119]
+    PIN PORT_R_RD_DATA[120]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 18.768 0.024 18.792 ;
+        END
+    END PORT_R_RD_DATA[120]
+    PIN PORT_R_RD_DATA[121]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 18.912 0.024 18.936 ;
+        END
+    END PORT_R_RD_DATA[121]
+    PIN PORT_R_RD_DATA[122]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 19.056 0.024 19.08 ;
+        END
+    END PORT_R_RD_DATA[122]
+    PIN PORT_R_RD_DATA[123]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 19.2 0.024 19.224 ;
+        END
+    END PORT_R_RD_DATA[123]
+    PIN PORT_R_RD_DATA[124]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 19.344 0.024 19.368 ;
+        END
+    END PORT_R_RD_DATA[124]
+    PIN PORT_R_RD_DATA[125]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 19.488 0.024 19.512 ;
+        END
+    END PORT_R_RD_DATA[125]
+    PIN PORT_R_RD_DATA[126]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 19.632 0.024 19.656 ;
+        END
+    END PORT_R_RD_DATA[126]
+    PIN PORT_R_RD_DATA[127]
+        DIRECTION OUTPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 19.776 0.024 19.8 ;
+        END
+    END PORT_R_RD_DATA[127]
+    PIN PORT_W_CLK
+        DIRECTION INPUT ; 
+        USE CLOCK ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 19.92 0.024 19.944 ;
+        END
+    END PORT_W_CLK
+    PIN PORT_W_ADDR[0]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 20.064 0.024 20.088 ;
+        END
+    END PORT_W_ADDR[0]
+    PIN PORT_W_ADDR[1]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 20.208 0.024 20.232 ;
+        END
+    END PORT_W_ADDR[1]
+    PIN PORT_W_ADDR[2]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 20.352 0.024 20.376 ;
+        END
+    END PORT_W_ADDR[2]
+    PIN PORT_W_ADDR[3]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 20.496 0.024 20.52 ;
+        END
+    END PORT_W_ADDR[3]
+    PIN PORT_W_ADDR[4]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 20.64 0.024 20.664 ;
+        END
+    END PORT_W_ADDR[4]
+    PIN PORT_W_ADDR[5]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 20.784 0.024 20.808 ;
+        END
+    END PORT_W_ADDR[5]
+    PIN PORT_W_ADDR[6]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 20.928 0.024 20.952 ;
+        END
+    END PORT_W_ADDR[6]
+    PIN PORT_W_ADDR[7]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 21.072 0.024 21.096 ;
+        END
+    END PORT_W_ADDR[7]
+    PIN PORT_W_ADDR[8]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 21.216 0.024 21.24 ;
+        END
+    END PORT_W_ADDR[8]
+    PIN PORT_W_WR_DATA[0]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 21.36 0.024 21.384 ;
+        END
+    END PORT_W_WR_DATA[0]
+    PIN PORT_W_WR_DATA[1]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 21.504 0.024 21.528 ;
+        END
+    END PORT_W_WR_DATA[1]
+    PIN PORT_W_WR_DATA[2]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 21.648 0.024 21.672 ;
+        END
+    END PORT_W_WR_DATA[2]
+    PIN PORT_W_WR_DATA[3]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 21.792 0.024 21.816 ;
+        END
+    END PORT_W_WR_DATA[3]
+    PIN PORT_W_WR_DATA[4]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 21.936 0.024 21.96 ;
+        END
+    END PORT_W_WR_DATA[4]
+    PIN PORT_W_WR_DATA[5]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 22.08 0.024 22.104 ;
+        END
+    END PORT_W_WR_DATA[5]
+    PIN PORT_W_WR_DATA[6]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 22.224 0.024 22.248 ;
+        END
+    END PORT_W_WR_DATA[6]
+    PIN PORT_W_WR_DATA[7]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 22.368 0.024 22.392 ;
+        END
+    END PORT_W_WR_DATA[7]
+    PIN PORT_W_WR_DATA[8]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 22.512 0.024 22.536 ;
+        END
+    END PORT_W_WR_DATA[8]
+    PIN PORT_W_WR_DATA[9]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 22.656 0.024 22.68 ;
+        END
+    END PORT_W_WR_DATA[9]
+    PIN PORT_W_WR_DATA[10]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 22.8 0.024 22.824 ;
+        END
+    END PORT_W_WR_DATA[10]
+    PIN PORT_W_WR_DATA[11]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 22.944 0.024 22.968 ;
+        END
+    END PORT_W_WR_DATA[11]
+    PIN PORT_W_WR_DATA[12]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 23.088 0.024 23.112 ;
+        END
+    END PORT_W_WR_DATA[12]
+    PIN PORT_W_WR_DATA[13]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 23.232 0.024 23.256 ;
+        END
+    END PORT_W_WR_DATA[13]
+    PIN PORT_W_WR_DATA[14]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 23.376 0.024 23.4 ;
+        END
+    END PORT_W_WR_DATA[14]
+    PIN PORT_W_WR_DATA[15]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 23.52 0.024 23.544 ;
+        END
+    END PORT_W_WR_DATA[15]
+    PIN PORT_W_WR_DATA[16]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 23.664 0.024 23.688 ;
+        END
+    END PORT_W_WR_DATA[16]
+    PIN PORT_W_WR_DATA[17]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 23.808 0.024 23.832 ;
+        END
+    END PORT_W_WR_DATA[17]
+    PIN PORT_W_WR_DATA[18]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 23.952 0.024 23.976 ;
+        END
+    END PORT_W_WR_DATA[18]
+    PIN PORT_W_WR_DATA[19]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 24.096 0.024 24.12 ;
+        END
+    END PORT_W_WR_DATA[19]
+    PIN PORT_W_WR_DATA[20]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 24.24 0.024 24.264 ;
+        END
+    END PORT_W_WR_DATA[20]
+    PIN PORT_W_WR_DATA[21]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 24.384 0.024 24.408 ;
+        END
+    END PORT_W_WR_DATA[21]
+    PIN PORT_W_WR_DATA[22]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 24.528 0.024 24.552 ;
+        END
+    END PORT_W_WR_DATA[22]
+    PIN PORT_W_WR_DATA[23]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 24.672 0.024 24.696 ;
+        END
+    END PORT_W_WR_DATA[23]
+    PIN PORT_W_WR_DATA[24]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 24.816 0.024 24.84 ;
+        END
+    END PORT_W_WR_DATA[24]
+    PIN PORT_W_WR_DATA[25]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 24.96 0.024 24.984 ;
+        END
+    END PORT_W_WR_DATA[25]
+    PIN PORT_W_WR_DATA[26]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 25.104 0.024 25.128 ;
+        END
+    END PORT_W_WR_DATA[26]
+    PIN PORT_W_WR_DATA[27]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 25.248 0.024 25.272 ;
+        END
+    END PORT_W_WR_DATA[27]
+    PIN PORT_W_WR_DATA[28]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 25.392 0.024 25.416 ;
+        END
+    END PORT_W_WR_DATA[28]
+    PIN PORT_W_WR_DATA[29]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 25.536 0.024 25.56 ;
+        END
+    END PORT_W_WR_DATA[29]
+    PIN PORT_W_WR_DATA[30]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 25.68 0.024 25.704 ;
+        END
+    END PORT_W_WR_DATA[30]
+    PIN PORT_W_WR_DATA[31]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 25.824 0.024 25.848 ;
+        END
+    END PORT_W_WR_DATA[31]
+    PIN PORT_W_WR_DATA[32]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 25.968 0.024 25.992 ;
+        END
+    END PORT_W_WR_DATA[32]
+    PIN PORT_W_WR_DATA[33]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 26.112 0.024 26.136 ;
+        END
+    END PORT_W_WR_DATA[33]
+    PIN PORT_W_WR_DATA[34]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 26.256 0.024 26.28 ;
+        END
+    END PORT_W_WR_DATA[34]
+    PIN PORT_W_WR_DATA[35]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 26.4 0.024 26.424 ;
+        END
+    END PORT_W_WR_DATA[35]
+    PIN PORT_W_WR_DATA[36]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 26.544 0.024 26.568 ;
+        END
+    END PORT_W_WR_DATA[36]
+    PIN PORT_W_WR_DATA[37]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 26.688 0.024 26.712 ;
+        END
+    END PORT_W_WR_DATA[37]
+    PIN PORT_W_WR_DATA[38]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 26.832 0.024 26.856 ;
+        END
+    END PORT_W_WR_DATA[38]
+    PIN PORT_W_WR_DATA[39]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 26.976 0.024 27 ;
+        END
+    END PORT_W_WR_DATA[39]
+    PIN PORT_W_WR_DATA[40]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 27.12 0.024 27.144 ;
+        END
+    END PORT_W_WR_DATA[40]
+    PIN PORT_W_WR_DATA[41]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 27.264 0.024 27.288 ;
+        END
+    END PORT_W_WR_DATA[41]
+    PIN PORT_W_WR_DATA[42]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 27.408 0.024 27.432 ;
+        END
+    END PORT_W_WR_DATA[42]
+    PIN PORT_W_WR_DATA[43]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 27.552 0.024 27.576 ;
+        END
+    END PORT_W_WR_DATA[43]
+    PIN PORT_W_WR_DATA[44]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 27.696 0.024 27.72 ;
+        END
+    END PORT_W_WR_DATA[44]
+    PIN PORT_W_WR_DATA[45]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 27.84 0.024 27.864 ;
+        END
+    END PORT_W_WR_DATA[45]
+    PIN PORT_W_WR_DATA[46]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 27.984 0.024 28.008 ;
+        END
+    END PORT_W_WR_DATA[46]
+    PIN PORT_W_WR_DATA[47]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 28.128 0.024 28.152 ;
+        END
+    END PORT_W_WR_DATA[47]
+    PIN PORT_W_WR_DATA[48]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 28.272 0.024 28.296 ;
+        END
+    END PORT_W_WR_DATA[48]
+    PIN PORT_W_WR_DATA[49]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 28.416 0.024 28.44 ;
+        END
+    END PORT_W_WR_DATA[49]
+    PIN PORT_W_WR_DATA[50]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 28.56 0.024 28.584 ;
+        END
+    END PORT_W_WR_DATA[50]
+    PIN PORT_W_WR_DATA[51]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 28.704 0.024 28.728 ;
+        END
+    END PORT_W_WR_DATA[51]
+    PIN PORT_W_WR_DATA[52]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 28.848 0.024 28.872 ;
+        END
+    END PORT_W_WR_DATA[52]
+    PIN PORT_W_WR_DATA[53]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 28.992 0.024 29.016 ;
+        END
+    END PORT_W_WR_DATA[53]
+    PIN PORT_W_WR_DATA[54]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 29.136 0.024 29.16 ;
+        END
+    END PORT_W_WR_DATA[54]
+    PIN PORT_W_WR_DATA[55]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 29.28 0.024 29.304 ;
+        END
+    END PORT_W_WR_DATA[55]
+    PIN PORT_W_WR_DATA[56]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 29.424 0.024 29.448 ;
+        END
+    END PORT_W_WR_DATA[56]
+    PIN PORT_W_WR_DATA[57]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 29.568 0.024 29.592 ;
+        END
+    END PORT_W_WR_DATA[57]
+    PIN PORT_W_WR_DATA[58]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 29.712 0.024 29.736 ;
+        END
+    END PORT_W_WR_DATA[58]
+    PIN PORT_W_WR_DATA[59]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 29.856 0.024 29.88 ;
+        END
+    END PORT_W_WR_DATA[59]
+    PIN PORT_W_WR_DATA[60]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 30 0.024 30.024 ;
+        END
+    END PORT_W_WR_DATA[60]
+    PIN PORT_W_WR_DATA[61]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 30.144 0.024 30.168 ;
+        END
+    END PORT_W_WR_DATA[61]
+    PIN PORT_W_WR_DATA[62]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 30.288 0.024 30.312 ;
+        END
+    END PORT_W_WR_DATA[62]
+    PIN PORT_W_WR_DATA[63]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 30.432 0.024 30.456 ;
+        END
+    END PORT_W_WR_DATA[63]
+    PIN PORT_W_WR_DATA[64]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 30.576 0.024 30.6 ;
+        END
+    END PORT_W_WR_DATA[64]
+    PIN PORT_W_WR_DATA[65]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 30.72 0.024 30.744 ;
+        END
+    END PORT_W_WR_DATA[65]
+    PIN PORT_W_WR_DATA[66]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 30.864 0.024 30.888 ;
+        END
+    END PORT_W_WR_DATA[66]
+    PIN PORT_W_WR_DATA[67]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 31.008 0.024 31.032 ;
+        END
+    END PORT_W_WR_DATA[67]
+    PIN PORT_W_WR_DATA[68]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 31.152 0.024 31.176 ;
+        END
+    END PORT_W_WR_DATA[68]
+    PIN PORT_W_WR_DATA[69]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 31.296 0.024 31.32 ;
+        END
+    END PORT_W_WR_DATA[69]
+    PIN PORT_W_WR_DATA[70]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 31.44 0.024 31.464 ;
+        END
+    END PORT_W_WR_DATA[70]
+    PIN PORT_W_WR_DATA[71]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 31.584 0.024 31.608 ;
+        END
+    END PORT_W_WR_DATA[71]
+    PIN PORT_W_WR_DATA[72]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 31.728 0.024 31.752 ;
+        END
+    END PORT_W_WR_DATA[72]
+    PIN PORT_W_WR_DATA[73]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 31.872 0.024 31.896 ;
+        END
+    END PORT_W_WR_DATA[73]
+    PIN PORT_W_WR_DATA[74]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 32.016 0.024 32.04 ;
+        END
+    END PORT_W_WR_DATA[74]
+    PIN PORT_W_WR_DATA[75]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 32.16 0.024 32.184 ;
+        END
+    END PORT_W_WR_DATA[75]
+    PIN PORT_W_WR_DATA[76]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 32.304 0.024 32.328 ;
+        END
+    END PORT_W_WR_DATA[76]
+    PIN PORT_W_WR_DATA[77]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 32.448 0.024 32.472 ;
+        END
+    END PORT_W_WR_DATA[77]
+    PIN PORT_W_WR_DATA[78]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 32.592 0.024 32.616 ;
+        END
+    END PORT_W_WR_DATA[78]
+    PIN PORT_W_WR_DATA[79]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 32.736 0.024 32.76 ;
+        END
+    END PORT_W_WR_DATA[79]
+    PIN PORT_W_WR_DATA[80]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 32.88 0.024 32.904 ;
+        END
+    END PORT_W_WR_DATA[80]
+    PIN PORT_W_WR_DATA[81]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 33.024 0.024 33.048 ;
+        END
+    END PORT_W_WR_DATA[81]
+    PIN PORT_W_WR_DATA[82]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 33.168 0.024 33.192 ;
+        END
+    END PORT_W_WR_DATA[82]
+    PIN PORT_W_WR_DATA[83]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 33.312 0.024 33.336 ;
+        END
+    END PORT_W_WR_DATA[83]
+    PIN PORT_W_WR_DATA[84]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 33.456 0.024 33.48 ;
+        END
+    END PORT_W_WR_DATA[84]
+    PIN PORT_W_WR_DATA[85]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 33.6 0.024 33.624 ;
+        END
+    END PORT_W_WR_DATA[85]
+    PIN PORT_W_WR_DATA[86]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 33.744 0.024 33.768 ;
+        END
+    END PORT_W_WR_DATA[86]
+    PIN PORT_W_WR_DATA[87]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 33.888 0.024 33.912 ;
+        END
+    END PORT_W_WR_DATA[87]
+    PIN PORT_W_WR_DATA[88]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 34.032 0.024 34.056 ;
+        END
+    END PORT_W_WR_DATA[88]
+    PIN PORT_W_WR_DATA[89]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 34.176 0.024 34.2 ;
+        END
+    END PORT_W_WR_DATA[89]
+    PIN PORT_W_WR_DATA[90]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 34.32 0.024 34.344 ;
+        END
+    END PORT_W_WR_DATA[90]
+    PIN PORT_W_WR_DATA[91]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 34.464 0.024 34.488 ;
+        END
+    END PORT_W_WR_DATA[91]
+    PIN PORT_W_WR_DATA[92]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 34.608 0.024 34.632 ;
+        END
+    END PORT_W_WR_DATA[92]
+    PIN PORT_W_WR_DATA[93]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 34.752 0.024 34.776 ;
+        END
+    END PORT_W_WR_DATA[93]
+    PIN PORT_W_WR_DATA[94]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 34.896 0.024 34.92 ;
+        END
+    END PORT_W_WR_DATA[94]
+    PIN PORT_W_WR_DATA[95]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 35.04 0.024 35.064 ;
+        END
+    END PORT_W_WR_DATA[95]
+    PIN PORT_W_WR_DATA[96]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 35.184 0.024 35.208 ;
+        END
+    END PORT_W_WR_DATA[96]
+    PIN PORT_W_WR_DATA[97]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 35.328 0.024 35.352 ;
+        END
+    END PORT_W_WR_DATA[97]
+    PIN PORT_W_WR_DATA[98]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 35.472 0.024 35.496 ;
+        END
+    END PORT_W_WR_DATA[98]
+    PIN PORT_W_WR_DATA[99]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 35.616 0.024 35.64 ;
+        END
+    END PORT_W_WR_DATA[99]
+    PIN PORT_W_WR_DATA[100]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 35.76 0.024 35.784 ;
+        END
+    END PORT_W_WR_DATA[100]
+    PIN PORT_W_WR_DATA[101]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 35.904 0.024 35.928 ;
+        END
+    END PORT_W_WR_DATA[101]
+    PIN PORT_W_WR_DATA[102]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 36.048 0.024 36.072 ;
+        END
+    END PORT_W_WR_DATA[102]
+    PIN PORT_W_WR_DATA[103]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 36.192 0.024 36.216 ;
+        END
+    END PORT_W_WR_DATA[103]
+    PIN PORT_W_WR_DATA[104]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 36.336 0.024 36.36 ;
+        END
+    END PORT_W_WR_DATA[104]
+    PIN PORT_W_WR_DATA[105]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 36.48 0.024 36.504 ;
+        END
+    END PORT_W_WR_DATA[105]
+    PIN PORT_W_WR_DATA[106]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 36.624 0.024 36.648 ;
+        END
+    END PORT_W_WR_DATA[106]
+    PIN PORT_W_WR_DATA[107]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 36.768 0.024 36.792 ;
+        END
+    END PORT_W_WR_DATA[107]
+    PIN PORT_W_WR_DATA[108]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 36.912 0.024 36.936 ;
+        END
+    END PORT_W_WR_DATA[108]
+    PIN PORT_W_WR_DATA[109]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 37.056 0.024 37.08 ;
+        END
+    END PORT_W_WR_DATA[109]
+    PIN PORT_W_WR_DATA[110]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 37.2 0.024 37.224 ;
+        END
+    END PORT_W_WR_DATA[110]
+    PIN PORT_W_WR_DATA[111]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 37.344 0.024 37.368 ;
+        END
+    END PORT_W_WR_DATA[111]
+    PIN PORT_W_WR_DATA[112]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 37.488 0.024 37.512 ;
+        END
+    END PORT_W_WR_DATA[112]
+    PIN PORT_W_WR_DATA[113]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 37.632 0.024 37.656 ;
+        END
+    END PORT_W_WR_DATA[113]
+    PIN PORT_W_WR_DATA[114]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 37.776 0.024 37.8 ;
+        END
+    END PORT_W_WR_DATA[114]
+    PIN PORT_W_WR_DATA[115]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 37.92 0.024 37.944 ;
+        END
+    END PORT_W_WR_DATA[115]
+    PIN PORT_W_WR_DATA[116]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 38.064 0.024 38.088 ;
+        END
+    END PORT_W_WR_DATA[116]
+    PIN PORT_W_WR_DATA[117]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 38.208 0.024 38.232 ;
+        END
+    END PORT_W_WR_DATA[117]
+    PIN PORT_W_WR_DATA[118]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 38.352 0.024 38.376 ;
+        END
+    END PORT_W_WR_DATA[118]
+    PIN PORT_W_WR_DATA[119]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 38.496 0.024 38.52 ;
+        END
+    END PORT_W_WR_DATA[119]
+    PIN PORT_W_WR_DATA[120]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 38.64 0.024 38.664 ;
+        END
+    END PORT_W_WR_DATA[120]
+    PIN PORT_W_WR_DATA[121]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 38.784 0.024 38.808 ;
+        END
+    END PORT_W_WR_DATA[121]
+    PIN PORT_W_WR_DATA[122]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 38.928 0.024 38.952 ;
+        END
+    END PORT_W_WR_DATA[122]
+    PIN PORT_W_WR_DATA[123]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 39.072 0.024 39.096 ;
+        END
+    END PORT_W_WR_DATA[123]
+    PIN PORT_W_WR_DATA[124]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 39.216 0.024 39.24 ;
+        END
+    END PORT_W_WR_DATA[124]
+    PIN PORT_W_WR_DATA[125]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 39.36 0.024 39.384 ;
+        END
+    END PORT_W_WR_DATA[125]
+    PIN PORT_W_WR_DATA[126]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 39.504 0.024 39.528 ;
+        END
+    END PORT_W_WR_DATA[126]
+    PIN PORT_W_WR_DATA[127]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 39.648 0.024 39.672 ;
+        END
+    END PORT_W_WR_DATA[127]
+    PIN PORT_W_WR_EN[0]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 39.792 0.024 39.816 ;
+        END
+    END PORT_W_WR_EN[0]
+    PIN PORT_W_WR_EN[1]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 39.936 0.024 39.96 ;
+        END
+    END PORT_W_WR_EN[1]
+    PIN PORT_W_WR_EN[2]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 40.08 0.024 40.104 ;
+        END
+    END PORT_W_WR_EN[2]
+    PIN PORT_W_WR_EN[3]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 40.224 0.024 40.248 ;
+        END
+    END PORT_W_WR_EN[3]
+    PIN PORT_W_WR_EN[4]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 40.368 0.024 40.392 ;
+        END
+    END PORT_W_WR_EN[4]
+    PIN PORT_W_WR_EN[5]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 40.512 0.024 40.536 ;
+        END
+    END PORT_W_WR_EN[5]
+    PIN PORT_W_WR_EN[6]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 40.656 0.024 40.68 ;
+        END
+    END PORT_W_WR_EN[6]
+    PIN PORT_W_WR_EN[7]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 40.8 0.024 40.824 ;
+        END
+    END PORT_W_WR_EN[7]
+    PIN PORT_W_WR_EN[8]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 40.944 0.024 40.968 ;
+        END
+    END PORT_W_WR_EN[8]
+    PIN PORT_W_WR_EN[9]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 41.088 0.024 41.112 ;
+        END
+    END PORT_W_WR_EN[9]
+    PIN PORT_W_WR_EN[10]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 41.232 0.024 41.256 ;
+        END
+    END PORT_W_WR_EN[10]
+    PIN PORT_W_WR_EN[11]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 41.376 0.024 41.4 ;
+        END
+    END PORT_W_WR_EN[11]
+    PIN PORT_W_WR_EN[12]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 41.52 0.024 41.544 ;
+        END
+    END PORT_W_WR_EN[12]
+    PIN PORT_W_WR_EN[13]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 41.664 0.024 41.688 ;
+        END
+    END PORT_W_WR_EN[13]
+    PIN PORT_W_WR_EN[14]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 41.808 0.024 41.832 ;
+        END
+    END PORT_W_WR_EN[14]
+    PIN PORT_W_WR_EN[15]
+        DIRECTION INPUT ; 
+        USE SIGNAL ; 
+        PORT
+            LAYER M4 ;
+              RECT  0 41.952 0.024 41.976 ;
+        END
+    END PORT_W_WR_EN[15]
+    OBS
+      LAYER M1 ;
+        RECT  0 0 86 53.5 ;
+      LAYER M2 ;
+        RECT  0 0 86 53.5 ;
+      LAYER M3 ;
+        RECT  0 0 86 53.5 ;
+    END
+END vta_q_512x128
+
+END LIBRARY

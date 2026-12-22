@@ -55,6 +55,20 @@ struct Signal {
   vector<std::pair<string, string>> terms;
   size_t semicolon = 0;
 };
+// `count` copies of `first`, each shifted by `step` from the previous one.
+// Power-grid via arrays place millions of identical cuts in a few rows.
+struct CutRun {
+  Shape first;
+  int count = 1;
+  Point step;
+};
+// Shapes of a via definition placed in special nets: metal rectangles in
+// definition order, cuts as runs, and its distinct routing layers.
+struct ViaGeometry {
+  vector<Shape> metal;
+  vector<CutRun> cuts;
+  std::set<string> metals;
+};
 struct Design {
   string text;
   int width = 0, height = 0, maxSpacing = 2000, units = 0;
@@ -64,7 +78,9 @@ struct Design {
   vector<Component> cells;
   vector<Port> ports;
   vector<Signal> nets;
-  vector<Shape> fixed;
+  vector<Shape> fixed;     // fixed metal and obstructions, in DEF order
+  vector<CutRun> fixedCuts; // cut shapes of special-net vias
+  std::map<string, ViaGeometry> viaGeometry; // each via definition placed in special nets
   std::map<string, vector<Shape>> vias;
   std::map<string, string> rules; // Empty reason means supported on routed signal nets.
   std::set<string> specialNets;

@@ -161,6 +161,10 @@ bool repair(int id, Witness w) {
 }
 } // namespace
 void closeWindows() {
+  struct United {
+    United() { unitedCorners = true; }
+    ~United() { unitedCorners = false; }
+  } united;
   static const Patch empty;
   View view{empty, empty};
   for (int pass = 0;; ++pass) {

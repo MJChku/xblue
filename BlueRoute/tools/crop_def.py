@@ -8,7 +8,10 @@ whose origin lies in the window are kept. Each net keeps only its terminals on
 kept components; nets left with fewer than two terminals are dropped. Special
 net elements are kept when they touch the window (plus margin), unclipped.
 
-usage: crop_def.py IN.def[.zst] OUT.def X0 Y0 X1 Y1 [--margin DBU] [--nets a,b,..]
+usage: crop_def.py IN.def[.zst] OUT.def X0 Y0 X1 Y1 [--margin DBU] [--nets a,b,..] [--keep c,d,..]
+
+--keep retains the named components wherever their origin lies (e.g. a macro
+whose boundary pins are inside the window).
 """
 import argparse
 import re
@@ -46,9 +49,11 @@ def main():
     ap.add_argument('box', type=int, nargs=4)
     ap.add_argument('--margin', type=int, default=2000)
     ap.add_argument('--nets', default='', help='only keep these nets (comma separated)')
+    ap.add_argument('--keep', default='', help='also keep these components (comma separated)')
     a = ap.parse_args()
     x0, y0, x1, y1 = a.box
     only = set(filter(None, a.nets.split(',')))
+    extra = set(filter(None, a.keep.split(',')))
     m = a.margin
     out = []
     section = None
@@ -68,7 +73,7 @@ def main():
                 keep = []
                 for rec in body:
                     mm = re.search(r'\(\s*(-?\d+)\s+(-?\d+)\s*\)', rec)
-                    if mm and x0 <= int(mm[1]) <= x1 and y0 <= int(mm[2]) <= y1:
+                    if rec.split()[1] in extra or (mm and x0 <= int(mm[1]) <= x1 and y0 <= int(mm[2]) <= y1):
                         keep.append(rec)
                         kept.add(rec.split()[1])
             elif section == 'PINS':
@@ -96,6 +101,11 @@ def main():
             out.append('END %s\n' % section)
             continue
         out.append(line)
+    # A blockage tied to a dropped component would make the crop unreadable.
+    def drop_owner(m):
+        return m[0] if m[1] in kept else ''
+    out = [re.sub(r'\s*\+\s*COMPONENT\s+(\S+)', drop_owner, r) if r.lstrip().startswith('- PLACEMENT') else r
+           for r in out]
     with open(a.out, 'w', encoding='utf-8') as f:
         f.writelines(out)
     print(counts, file=sys.stderr)

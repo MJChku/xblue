@@ -42,21 +42,48 @@ void indexTree(int id, const Tree &t, bool add) {
 }
 } // namespace
 void snapshotFixed() {
+  // Scan contiguous track and bucket ranges in parallel, then concatenate
+  // them in order: the same sequence as one scan per layer.
+  constexpr int pieces = 64;
+  struct Piece {
+    vector<FixedMetal> metal;
+    vector<CutRec> cuts;
+  };
+  vector<Piece> parts(NL * pieces);
 #pragma omp parallel for schedule(dynamic, 1) if(NETS.size() >= 256)
-  for (int l = 0; l < NL; ++l) {
+  for (int task = 0; task < NL * pieces; ++task) {
+    int l = task / pieces, piece = task % pieces;
     auto &o = OCC[l];
-    for (int ti = 0; ti < o.tn; ++ti)
+    auto &out = parts[task];
+    for (int ti = int(1LL * o.tn * piece / pieces); ti < int(1LL * o.tn * (piece + 1) / pieces); ++ti)
       for (int b = 0; b < o.nb; ++b)
         for (auto iv : o.bin(ti, b))
           if (o.bi(iv.lo) == b) {
             iv.net = fixedOwner(iv.net);
-            fixedMetal[l].push_back({TRK[l][ti], iv});
+            out.metal.push_back({TRK[l][ti], iv});
           }
-    for (auto &bucket : CUT[l].cells)
-      for (auto c : bucket) {
+    const auto &cells = CUT[l].cells;
+    for (size_t i = cells.size() * piece / pieces; i < cells.size() * (piece + 1) / pieces; ++i)
+      for (auto c : cells[i]) {
         c.net = fixedOwner(c.net);
-        fixedCuts[l].push_back(c);
+        out.cuts.push_back(c);
       }
+  }
+#pragma omp parallel for schedule(dynamic, 1) if(NETS.size() >= 256)
+  for (int l = 0; l < NL; ++l) {
+    size_t metal = fixedMetal[l].size(), cuts = fixedCuts[l].size();
+    for (int piece = 0; piece < pieces; ++piece) {
+      metal += parts[l * pieces + piece].metal.size();
+      cuts += parts[l * pieces + piece].cuts.size();
+    }
+    fixedMetal[l].reserve(metal);
+    fixedCuts[l].reserve(cuts);
+    for (int piece = 0; piece < pieces; ++piece) {
+      auto &part = parts[l * pieces + piece];
+      fixedMetal[l].insert(fixedMetal[l].end(), part.metal.begin(), part.metal.end());
+      fixedCuts[l].insert(fixedCuts[l].end(), part.cuts.begin(), part.cuts.end());
+      part = {};
+    }
   }
 }
 void prepareBoard() {

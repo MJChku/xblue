@@ -86,5 +86,54 @@ int main() {
     flipped.cuts[0].form = ViaForm::rightM6;
     assert(!windowErrors(0, flipped, board).count(corner));
   }
+  // leon3_vta_noc, 32 refinement chains: _077288_ has a V2 at DEF
+  // (304929, 951597) whose M2 pad [304915, 304943] is worker-exposed with
+  // inward track 951633. There the FAx1 B pin of _084074_ is fixed M2 metal
+  // starting at x = 304943, and its own M2 run lies on that pin. Here both
+  // axes are shifted by multiples of the 3990 nm worker and the 36 nm pitch.
+  // DRT unites the pin and the run, so only the ends of the union are
+  // corners. Running the neighbour run 1 nm past the pad removes the corner
+  // even though the fixed pin interval alone still ends at 304943.
+  {
+    configureWindows({570, 570}, {0, 0}, 2000);
+    DIEX = DIEY = 40000 * KS;
+    for (int l = 0; l < NL; ++l) {
+      TIX[l].assign(DIEX + 1, -1);
+      TRK[l].clear();
+      for (int v = 9; v <= DIEX / KS; v += 36) {
+        TIX[l][v * KS] = int(TRK[l].size());
+        TRK[l].push_back(v * KS);
+      }
+      LI[l].t0 = TRK[l].front();
+      LI[l].tp = 36 * KS;
+      LI[l].tn = int(TRK[l].size());
+      OCC[l].init(l, DIEX);
+      CUT[l].init(l);
+    }
+    const int row = 951597 - 933660, inward = 951633 - 933660, shift = 287280;
+    Net victim{}, owner{};
+    victim.segs = {{0, row * KS, (304929 - shift) * KS, (305991 - shift) * KS}};
+    victim.vias = {{1, row * KS, (304929 - shift) * KS}};
+    owner.segs = {{0, inward * KS, (305073 - shift) * KS, (305082 - shift) * KS}};
+    NETS = {victim, owner};
+    OCC[0].add(inward * KS, (304943 - shift) * KS, (305465 - shift) * KS, 1); // B pin
+    snapshotFixed();
+    prepareBoard();
+    static const Patch none;
+    View board{none, none};
+    Witness corner{0, row, 304943 - shift, 1};
+    assert(windowErrors(0, layouts[0], board).count(corner));
+    Tree longer = layouts[1];
+    longer.runs[0].a = (304942 - shift) * KS + LI[0].pad;
+    Patch grown{{1, longer}};
+    View after{none, grown};
+    // The per-interval test used before closure still reports the pin end.
+    assert(windowErrors(0, layouts[0], after).count(corner));
+    unitedCorners = true;
+    assert(windowErrors(0, layouts[0], board).count(corner));
+    assert(!windowErrors(0, layouts[0], after).count(corner));
+    assert(windowErrors(1, longer, after).empty());
+    unitedCorners = false;
+  }
   cout << "Worker-boundary and via-pad regression passed\n";
 }

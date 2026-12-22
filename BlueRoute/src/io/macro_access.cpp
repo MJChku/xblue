@@ -13,7 +13,9 @@ struct Obstacle {
 // coordinate, including the largest rule clearance that could reach a lead.
 class ObstacleStripes {
   vector<Obstacle> shapes;
-  map<int, vector<size_t>> bins;
+  // Stripe i is bins[i - first]. Stripes hold indices in insertion order.
+  vector<vector<size_t>> bins;
+  int first = 0;
   static constexpr int spanNm = 1024;
 
 public:
@@ -22,24 +24,37 @@ public:
     bool horizontal = LI[layer].vert;
     int margin = max(6 * asap7::halfWidthNm[layer], asap7::cornerNm[layer]) + s.clearance;
     int lo = (horizontal ? s.y1 : s.x1) - margin, hi = (horizontal ? s.y2 : s.x2) + margin;
-    for (int i = lo / spanNm; i <= hi / spanNm; ++i)
-      bins[i].push_back(shapes.size());
+    int a = lo / spanNm, b = hi / spanNm;
+    if (bins.empty())
+      first = a;
+    if (a < first) {
+      bins.insert(bins.begin(), first - a, {});
+      first = a;
+    }
+    if (b - first >= int(bins.size()))
+      bins.resize(b - first + 1);
+    for (int i = a; i <= b; ++i)
+      bins[i - first].push_back(shapes.size());
     shapes.push_back(move(obstacle));
   }
   template <class Test> bool clear(int layer, const Shape &wire, Test test) const {
     bool horizontal = LI[layer].vert;
     int lo = horizontal ? wire.y1 : wire.x1, hi = horizontal ? wire.y2 : wire.x2;
-    for (int i = lo / spanNm; i <= hi / spanNm; ++i) {
-      auto it = bins.find(i);
-      if (it != bins.end())
-        for (auto index : it->second)
-          if (!test(shapes[index]))
-            return false;
-    }
+    for (int i = max(lo / spanNm, first); i <= hi / spanNm && i - first < int(bins.size()); ++i)
+      for (auto index : bins[i - first])
+        if (!test(shapes[index]))
+          return false;
     return true;
   }
 };
 using Obstacles = map<string, ObstacleStripes>;
+// A boundary pin shape of a placed macro.
+using PinKey = tuple<const Component *, string, int, int, int, int>;
+PinKey pinKey(const Component *cell, const Shape &s) { return {cell, s.layer, s.x1, s.y1, s.x2, s.y2}; }
+// Pins of connected macro ports, each of which gets its own access.
+set<PinKey> escapingPins;
+// Short neighbour pins whose inner-tip check the current candidate waived.
+vector<PinKey> waivedPins;
 bool clear(const Obstacles &obstacles, int l, Shape wire, const Shape &portShape, const MacroPort &p, int gap,
            bool aperture = true, int innerTip = INT_MIN) {
   return obstacles.at(wire.layer).clear(l, wire, [&](const Obstacle &obstacle) {
@@ -56,9 +71,18 @@ bool clear(const Obstacles &obstacles, int l, Shape wire, const Shape &portShape
     int dx = max(wire.x1 - r.x2, r.x1 - wire.x2), dy = max(wire.y1 - r.y2, r.y1 - wire.y2);
     int side = h ? dy : dx, along = h ? dx : dy;
     int rlo = h ? r.x1 : r.y1, rhi = h ? r.x2 : r.y2;
+    // A lead beside a short (< 25 nm) pin whose end is near the port's inner
+    // tip gets a Lef58EolKeepOut against that pin. The pin is no longer short
+    // once its own lead extends it. In a dense boundary column (fakeram, 24 nm
+    // pins at 48 nm pitch) every pin has such a neighbour, so waive the check
+    // for an aligned pin of the same macro that belongs to a connected port.
+    // connectMacroPorts then requires that pin to receive its own lead.
     if (innerTip != INT_MIN && (l == 2 || l == 3) && side >= 0 && side <= 24 && rhi - rlo < 25 &&
-        innerTip >= rlo - 24 && innerTip <= rhi + 24)
-      return false;
+        innerTip >= rlo - 24 && innerTip <= rhi + 24) {
+      if (cell != p.cell || obs || (rlo != innerTip && rhi != innerTip) || !escapingPins.count(pinKey(cell, r)))
+        return false;
+      waivedPins.push_back(pinKey(cell, r));
+    }
     int space = asap7::fixedSideSpacingNm(l, min(r.x2 - r.x1, r.y2 - r.y1)) + r.clearance;
     // A wide-wire PRL table applies only to projecting edges. A port
     // leaving a macro corner can pass a diagonal, recessed PG pin.
@@ -113,6 +137,10 @@ bool throughPort(const MacroPort &port, const Shape &s, int layer) {
   }
   return false;
 }
+// Waived neighbour pins, each with the pin whose lead relied on it, and the
+// pins that received an outward lead.
+vector<pair<PinKey, PinKey>> relied;
+set<PinKey> extended;
 bool escape(const MacroPort &p, const Shape &s, int l, int next, Obstacles &obstacles) {
   if (next < 0 || next >= NL)
     return false;
@@ -179,6 +207,7 @@ bool escape(const MacroPort &p, const Shape &s, int l, int next, Obstacles &obst
           else
             outside.y1 = edge;
         }
+        waivedPins.clear();
         if (!clear(obstacles, l, outside, s, p, LI[l].S / KS, true, normal ? (dir < 0 ? hi : lo) : INT_MIN))
           break;
         const int along = track * KS;
@@ -196,6 +225,10 @@ bool escape(const MacroPort &p, const Shape &s, int l, int next, Obstacles &obst
         if (!preference && !reserveMacroExit(p.net, t, {k, x, y}))
           continue;
         n.leads.push_back({l, along, a * KS, b * KS});
+        for (auto &pin : waivedPins)
+          relied.emplace_back(pin, pinKey(p.cell, s));
+        if (normal)
+          extended.insert(pinKey(p.cell, s));
         if (useVia) {
           n.leadCuts.push_back({k, x, y});
           CUT[k].add(x, y, p.net);
@@ -221,27 +254,47 @@ void connectMacroPorts(const vector<MacroPort> &ports, const Library &lib, const
         board[s.layer];
   if (board.count("M4"))
     board["M3"];
-  auto add = [&](Shape s, const Component *cell, bool obs) {
-    if (board.count(s.layer))
-      board[s.layer].add(s.layer[1] - '2', {s, cell, obs});
-  };
-  for (auto &s : d.fixed)
-    add(s, nullptr, false);
-  for (auto &p : d.ports)
-    for (auto &s : p.shapes)
-      add(s, nullptr, false);
-  for (auto &c : d.cells) {
-    const auto &m = lib.masters.at(c.master);
-    auto shape = [&](const Shape &s, bool obs) {
-      if (board.count(s.layer))
-        add(place(s, c.orient, c.at, m.width, m.height), &c, obs);
-    };
-    for (auto &s : m.obs)
-      shape(s, true);
-    for (auto &pin : m.pins)
-      for (auto &s : pin.shapes)
-        shape(s, false);
+  // Each layer indexes its own obstacles in the serial order. A large die
+  // has millions of fixed shapes: test the layer name without a map lookup.
+  vector<pair<char, ObstacleStripes *>> layers;
+  for (auto &[name, stripes] : board)
+    layers.push_back({name[1], &stripes});
+  vector<const Master *> masters(d.cells.size());
+#pragma omp parallel for schedule(static)
+  for (size_t i = 0; i < d.cells.size(); ++i)
+    masters[i] = &lib.masters.at(d.cells[i].master);
+#pragma omp parallel for schedule(dynamic, 1)
+  for (size_t task = 0; task < layers.size(); ++task) {
+    auto [digit, stripes] = layers[task];
+    int l = digit - '2';
+    auto mine = [&](const Shape &s) { return s.layer.size() == 2 && s.layer[0] == 'M' && s.layer[1] == digit; };
+    for (auto &s : d.fixed)
+      if (mine(s))
+        stripes->add(l, {s, nullptr, false});
+    for (auto &p : d.ports)
+      for (auto &s : p.shapes)
+        if (mine(s))
+          stripes->add(l, {s, nullptr, false});
+    for (size_t i = 0; i < d.cells.size(); ++i) {
+      const auto &c = d.cells[i];
+      const auto &m = *masters[i];
+      auto shape = [&](const Shape &s, bool obs) {
+        if (mine(s))
+          stripes->add(l, {place(s, c.orient, c.at, m.width, m.height), &c, obs});
+      };
+      for (auto &s : m.obs)
+        shape(s, true);
+      for (auto &pin : m.pins)
+        for (auto &s : pin.shapes)
+          shape(s, false);
+    }
   }
+  escapingPins.clear();
+  relied.clear();
+  extended.clear();
+  for (const auto &p : ports)
+    for (auto &s : p.shapes)
+      escapingPins.insert(pinKey(p.cell, s));
   for (const auto &p : ports) {
     bool ok = false;
     for (auto &s : p.shapes)
@@ -265,5 +318,10 @@ void connectMacroPorts(const vector<MacroPort> &ports, const Library &lib, const
     if (!ok)
       throw runtime_error("no free boundary escape on " + p.cell->name + " for " + NETS[p.net].name);
   }
+  for (auto &[pin, user] : relied)
+    if (!extended.count(pin))
+      throw runtime_error("boundary escape on " + get<0>(user)->name + " leaves the short " + get<1>(pin) +
+                          " pin at (" + to_string(get<2>(pin)) + " " + to_string(get<3>(pin)) +
+                          ") without its own lead beside the new line end");
 }
 } // namespace brx::io

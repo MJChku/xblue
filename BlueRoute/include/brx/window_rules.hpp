@@ -13,6 +13,11 @@ struct Witness {
   auto key() const { return tie(layer, track, along, neighbor); }
   bool operator<(const Witness &other) const { return key() < other.key(); }
 };
+// Construction and refinement test each interval beside an exposed pad on
+// its own, a superset of DRT's corners. Final closure, which must certify the
+// layout, measures corners on each owner's united metal so that it can run a
+// net's wire past a pad along its own fixed pin.
+inline bool unitedCorners = false;
 void configureWindows(std::array<int, 2> pitches, std::array<int, 2> origins, int maxSpacingNm);
 int boundarySide(int crossNm, int wireHalfNm, int viaHalfNm, bool yAxis = false);
 vector<Exposed> exposedLandings(int id, const Tree &);

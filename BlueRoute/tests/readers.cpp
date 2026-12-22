@@ -10,6 +10,16 @@ bool has(const vector<Shape> &shapes, string layer, int x1, int y1, int x2, int 
     return s.layer == layer && tie(s.x1, s.y1, s.x2, s.y2) == tie(x1, y1, x2, y2);
   });
 }
+vector<Shape> fixedCuts(const Design &d) {
+  vector<Shape> cuts;
+  for (auto run : d.fixedCuts)
+    for (int i = 0; i < run.count; ++i) {
+      cuts.push_back(run.first);
+      auto &s = run.first;
+      s.x1 += run.step.x, s.x2 += run.step.x, s.y1 += run.step.y, s.y2 += run.step.y;
+    }
+  return cuts;
+}
 void orientations() {
   const Shape base{"M2", 1, 3, 5, 7};
   for (const auto &[orient, x, y, dx, dy] : vector<tuple<string, int, int, int, int>>{{"N", 1, 3, 4, 4},
@@ -72,12 +82,12 @@ int main(int argc, char **argv) {
   assert(has(d.ports[0].shapes, "M4", 1488, 2496, 1584, 2520));
   assert(has(d.ports[0].shapes, "M4", 2404, 2508, 2500, 2532));
   assert(has(d.fixed, "M4", 1500, 2448, 2712, 2568)); // no implicit end extension
-  assert(has(d.fixed, "V4", 2784, 2496, 2808, 2520)); // second via in array
+  assert(has(fixedCuts(d), "V4", 2784, 2496, 2808, 2520)); // second via in array
   assert(has(d.fixed, "M3", 2986, 2948, 3026, 3162));
   const auto &v = d.vias.at("pair12");
   assert(v.size() == 4 && has(v, "V1", -24, -4, -6, 14) && has(v, "V1", 12, -4, 30, 14));
   assert(has(v, "M1", -23, -6, 31, 16) && has(v, "M2", -29, -5, 35, 13));
-  assert(has(d.fixed, "V1", 2446, 3056, 2464, 3074));
+  assert(has(fixedCuts(d), "V1", 2446, 3056, 2464, 3074));
   auto doc = load({argv[1], cells}, path);
   assert(doc.text == d.text && doc.ends == vector<size_t>{d.nets[0].semicolon});
   assert(NETS.size() == 1 && !NETS[0].terms[0].acc.empty() && !NETS[0].terms[1].acc.empty());

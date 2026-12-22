@@ -20,6 +20,31 @@ void wire(Reader &r, Design &d, const string &layer, int width, WirePoint a, Wir
   d.fixed.push_back({layer, a.p.x - (horizontal ? a.extension : h), a.p.y - (horizontal ? h : a.extension),
                      b.p.x + (horizontal ? b.extension : h), b.p.y + (horizontal ? h : b.extension)});
 }
+// Group consecutive equal cut rectangles at a constant pitch.
+vector<CutRun> cutRuns(const vector<Shape> &shapes, const Library &lib) {
+  vector<CutRun> runs;
+  Shape previous;
+  for (const auto &s : shapes) {
+    if (lib.layers.at(s.layer).type == "ROUTING")
+      continue;
+    if (!runs.empty()) {
+      auto &run = runs.back();
+      const auto &f = run.first;
+      Point step{s.x1 - previous.x1, s.y1 - previous.y1};
+      if (s.layer == f.layer && s.clearance == f.clearance && s.x2 - s.x1 == f.x2 - f.x1 &&
+          s.y2 - s.y1 == f.y2 - f.y1 && (step.x || step.y) &&
+          (run.count == 1 || (step.x == run.step.x && step.y == run.step.y))) {
+        run.step = step;
+        ++run.count;
+        previous = s;
+        continue;
+      }
+    }
+    runs.push_back({s, 1, {0, 0}});
+    previous = s;
+  }
+  return runs;
+}
 } // namespace
 void readSpecial(Reader &r, Design &d, const Library &lib) {
   string name = r.take(), layer;
@@ -34,7 +59,8 @@ void readSpecial(Reader &r, Design &d, const Library &lib) {
   }
   auto start = [&]() {
     layer = r.take();
-    if (!lib.layers.count(layer) || lib.layers.at(layer).type != "ROUTING")
+    auto it = lib.layers.find(layer);
+    if (it == lib.layers.end() || it->second.type != "ROUTING")
       r.error("unknown special routing layer " + layer);
     width = r.integer();
     if (width < 0)
@@ -108,15 +134,31 @@ void readSpecial(Reader &r, Design &d, const Library &lib) {
       last = next;
     } else if (last) {
       string via = r.take(), orient = "N";
-      const vector<Shape> *shapes = nullptr;
-      if (auto it = d.vias.find(via); it != d.vias.end())
-        shapes = &it->second;
-      else if (auto it = lib.vias.find(via); it != lib.vias.end())
-        shapes = &it->second;
-      if (!shapes)
-        r.error("unknown fixed via " + via + " on special net " + name);
-      static const std::set<string> orientations{"N", "S", "E", "W", "FN", "FS", "FE", "FW"};
-      if (orientations.count(r.peek()))
+      auto geometry = d.viaGeometry.find(via);
+      if (geometry == d.viaGeometry.end()) {
+        const vector<Shape> *shapes = nullptr;
+        if (auto it = d.vias.find(via); it != d.vias.end())
+          shapes = &it->second;
+        else if (auto it = lib.vias.find(via); it != lib.vias.end())
+          shapes = &it->second;
+        if (!shapes)
+          r.error("unknown fixed via " + via + " on special net " + name);
+        ViaGeometry g;
+        for (const auto &s : *shapes) {
+          auto it = lib.layers.find(s.layer);
+          if (it == lib.layers.end())
+            r.error("unknown fixed via layer " + s.layer);
+          if (it->second.type == "ROUTING") {
+            g.metals.insert(s.layer);
+            g.metal.push_back(s);
+          }
+        }
+        g.cuts = cutRuns(*shapes, lib);
+        geometry = d.viaGeometry.emplace(via, std::move(g)).first;
+      }
+      const auto &g = geometry->second;
+      auto o = r.peek();
+      if (o == "N" || o == "S" || o == "E" || o == "W" || o == "FN" || o == "FS" || o == "FE" || o == "FW")
         orient = r.take();
       int nx = 1, ny = 1, dx = 0, dy = 0;
       if (r.accept("DO")) {
@@ -130,20 +172,22 @@ void readSpecial(Reader &r, Design &d, const Library &lib) {
       if (nx < 1 || ny < 1 || 1LL * nx * ny > 1000000 || 1LL * nx * std::abs(dx) > 100000000 ||
           1LL * ny * std::abs(dy) > 100000000)
         r.error("invalid special via array");
-      std::set<string> metals;
-      for (auto s : *shapes) {
-        auto it = lib.layers.find(s.layer);
-        if (it == lib.layers.end())
-          r.error("unknown fixed via layer " + s.layer);
-        if (it->second.type == "ROUTING")
-          metals.insert(s.layer);
+      for (const auto &s : g.metal)
         for (int j = 0; j < ny; ++j)
           for (int i = 0; i < nx; ++i)
             d.fixed.push_back(place(s, orient, {last->p.x + i * dx, last->p.y + j * dy}));
-      }
-      if (metals.size() != 2 || !metals.erase(layer))
+      // Keep the cuts as runs. A placed run stays a run: orientation maps
+      // the step as a vector.
+      for (int j = 0; j < ny; ++j)
+        for (int i = 0; i < nx; ++i)
+          for (const auto &run : g.cuts) {
+            auto step = place({"", run.step.x, run.step.y, run.step.x, run.step.y}, orient, {0, 0});
+            d.fixedCuts.push_back({place(run.first, orient, {last->p.x + i * dx, last->p.y + j * dy}), run.count,
+                                   {step.x1, step.y1}});
+          }
+      if (g.metals.size() != 2 || !g.metals.count(layer))
         r.error("fixed via " + via + " does not connect layer " + layer);
-      layer = *metals.begin();
+      layer = *g.metals.begin() == layer ? *g.metals.rbegin() : *g.metals.begin();
     } else
       r.error("unsupported special-net geometry on " + name);
   }

@@ -7,13 +7,14 @@
 namespace brx::io {
 class Reader {
   const string &text;
-  string path, token;
+  string path, escaped; // escaped holds a name token with backslashes removed
+  std::string_view token; // into text, or into escaped
   size_t cursor = 0, start = 0, line = 1;
   void next();
 
 public:
   Reader(const string &source, string file) : text(source), path(std::move(file)) { next(); }
-  const string &peek() const { return token; }
+  std::string_view peek() const { return token; }
   size_t position() const { return start; }
   bool eof() const { return start == text.size(); }
   [[noreturn]] void error(const string &) const;

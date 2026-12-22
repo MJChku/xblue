@@ -178,7 +178,16 @@ struct CutGrid {
   vector<vector<uint64_t>> excludedCrossings;
   bool exclusionsSorted = false;
   void mergeExclusions() {
-    for (auto &ranges : exclusions) {
+    // Tracks are independent. Power-grid rows put millions of ranges here.
+    // Most routing probes land on the perpendicular layer's track grid.
+    // Index dense, immutable PG exclusions at exactly those coordinates.
+    excludedCrossings.clear();
+    bool crossings = k && !exclusions.empty();
+    if (crossings)
+      excludedCrossings.resize(exclusions.size());
+#pragma omp parallel for schedule(dynamic, 256) if(exclusions.size() >= 4096)
+    for (size_t i = 0; i < exclusions.size(); ++i) {
+      auto &ranges = exclusions[i];
       sort(ranges.begin(), ranges.end());
       size_t count = 0;
       for (auto r : ranges) {
@@ -188,21 +197,21 @@ struct CutGrid {
           ranges[count++] = r;
       }
       ranges.resize(count);
-    }
-    // Most routing probes land on the perpendicular layer's track grid.
-    // Index dense, immutable PG exclusions at exactly those coordinates.
-    excludedCrossings.clear();
-    if (k && !exclusions.empty()) {
-      excludedCrossings.resize(exclusions.size());
+      if (!crossings || ranges.size() < 8)
+        continue;
       const auto &alongTracks = TRK[k - 1];
-      for (size_t i = 0; i < exclusions.size(); ++i) {
-        if (exclusions[i].size() < 8)
-          continue;
-        auto &bits = excludedCrossings[i];
-        bits.assign((alongTracks.size() + 63) / 64, 0);
-        for (auto [lo, hi] : exclusions[i])
-          for (size_t j = lowerTrackIndex(k - 1, lo); j < alongTracks.size() && alongTracks[j] <= hi; ++j)
-            bits[j >> 6] |= uint64_t(1) << (j & 63);
+      auto &bits = excludedCrossings[i];
+      bits.assign((alongTracks.size() + 63) / 64, 0);
+      for (auto [lo, hi] : ranges) {
+        size_t j = lowerTrackIndex(k - 1, lo);
+        size_t end = upper_bound(alongTracks.begin() + j, alongTracks.end(), hi) - alongTracks.begin();
+        // Set bits [j, end) a word at a time.
+        for (; j < end && (j & 63); ++j)
+          bits[j >> 6] |= uint64_t(1) << (j & 63);
+        for (; j + 64 <= end; j += 64)
+          bits[j >> 6] = ~uint64_t(0);
+        for (; j < end; ++j)
+          bits[j >> 6] |= uint64_t(1) << (j & 63);
       }
     }
     exclusionsSorted = true;

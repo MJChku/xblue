@@ -193,68 +193,125 @@ void connectSignals(const Design &d, Bindings &bindings, Document &doc) {
   }
 }
 void reserveFixed(const Library &lib, const Design &d, const Bindings &bindings) {
-  for (auto &p : d.ports)
-    for (auto &s : p.shapes) {
-      auto it = bindings.netId.find(p.net);
-      if (!lib.layers.count(s.layer))
-        throw runtime_error("unknown IO layer " + s.layer + " on " + p.name);
-      installFixed(s, it == bindings.netId.end() ? -2 : it->second, it == bindings.netId.end());
+  // Prepare rectangles in parallel chunks, in DEF order: IO pins, cells,
+  // then fixed shapes. Errors surface in that order too.
+  constexpr size_t cellChunk = 2048, fixedChunk = 16384;
+  size_t cellChunks = (d.cells.size() + cellChunk - 1) / cellChunk;
+  size_t fixedChunks = (d.fixed.size() + fixedChunk - 1) / fixedChunk;
+  vector<vector<FixedRect>> chunks(1 + cellChunks + fixedChunks);
+  vector<exception_ptr> errors(chunks.size());
+  auto keep = [](vector<FixedRect> &out, const Shape &s, int owner, bool conservative) {
+    FixedRect f;
+    if (prepareFixed(s, owner, conservative, f)) {
+      trackRange(f);
+      out.push_back(f);
     }
-  for (size_t cell = 0; cell < d.cells.size(); ++cell) {
-    const auto &c = d.cells[cell];
-    const auto &m = *bindings.masters[cell];
-    auto put = [&](const Shape &s, int owner) {
-      if (s.layer == "M1" && !m.block)
-        return; // standard-cell VIA12 is fully enclosed in the terminal pin
-      auto rect = place(s, c.orient, c.at, m.width, m.height);
-      bool ordinaryM2 = rect.layer == "M2" && rect.y2 - rect.y1 == 18;
-      installFixed(rect, owner, rect.layer != "V1" && !ordinaryM2);
-    };
-    for (auto &s : m.obs)
-      put(s, -2);
-    for (size_t pin = 0; pin < m.pins.size(); ++pin) {
-      int id = bindings.pinOwners[bindings.pinOffsets[cell] + pin];
-      for (auto &s : m.pins[pin].shapes)
-        put(s, id);
+  };
+#pragma omp parallel for schedule(dynamic, 1)
+  for (size_t chunk = 0; chunk < chunks.size(); ++chunk) try {
+    auto &out = chunks[chunk];
+    if (chunk == 0) {
+      for (auto &p : d.ports)
+        for (auto &s : p.shapes) {
+          auto it = bindings.netId.find(p.net);
+          if (!lib.layers.count(s.layer))
+            throw runtime_error("unknown IO layer " + s.layer + " on " + p.name);
+          keep(out, s, it == bindings.netId.end() ? -2 : it->second, it == bindings.netId.end());
+        }
+    } else if (chunk <= cellChunks) {
+      size_t first = (chunk - 1) * cellChunk;
+      for (size_t cell = first; cell < min(d.cells.size(), first + cellChunk); ++cell) {
+        const auto &c = d.cells[cell];
+        const auto &m = *bindings.masters[cell];
+        auto put = [&](const Shape &s, int owner) {
+          if (s.layer == "M1" && !m.block)
+            return; // standard-cell VIA12 is fully enclosed in the terminal pin
+          auto rect = place(s, c.orient, c.at, m.width, m.height);
+          bool ordinaryM2 = rect.layer == "M2" && rect.y2 - rect.y1 == 18;
+          keep(out, rect, owner, rect.layer != "V1" && !ordinaryM2);
+        };
+        for (auto &s : m.obs)
+          put(s, -2);
+        for (size_t pin = 0; pin < m.pins.size(); ++pin) {
+          int id = bindings.pinOwners[bindings.pinOffsets[cell] + pin];
+          for (auto &s : m.pins[pin].shapes)
+            put(s, id);
+        }
+      }
+    } else {
+      size_t first = (chunk - 1 - cellChunks) * fixedChunk;
+      for (size_t i = first; i < min(d.fixed.size(), first + fixedChunk); ++i) {
+        const auto &s = d.fixed[i];
+        if (!lib.layers.count(s.layer))
+          throw runtime_error("unknown fixed layer " + s.layer);
+        keep(out, s, -2, true);
+      }
     }
+  } catch (...) {
+    errors[chunk] = current_exception();
   }
-  for (auto &s : d.fixed) {
-    if (!lib.layers.count(s.layer))
-      throw runtime_error("unknown fixed layer " + s.layer);
-    installFixed(s, -2, true);
-  }
+  for (auto &e : errors)
+    if (e)
+      rethrow_exception(e);
+  for (auto &run : d.fixedCuts)
+    if (!lib.layers.count(run.first.layer))
+      throw runtime_error("unknown fixed layer " + run.first.layer);
+  installFixedBatch(chunks, d.fixedCuts);
 }
 } // namespace
 Document load(const vector<string> &lefs, const string &path) {
+  // BRX_LOADTIME prints the wall time of each input step.
+  const bool timed = getenv("BRX_LOADTIME");
+  double mark = now();
+  auto lap = [&](const char *step) {
+    if (!timed)
+      return;
+    double t = now();
+    cerr << "[loadtime] " << step << ' ' << fixed << setprecision(3) << t - mark << " s\n";
+    mark = t;
+  };
   Library lib;
   for (auto &f : lefs)
     readLef(f, lib);
   validateTech(lib);
+  lap("readLef");
   Design d = readDef(path, lib);
+  lap("readDef");
   installTracks(d);
   configureWindows(d.gcellPitch, d.gcellOrigin, d.maxSpacing);
+  lap("installTracks");
   Document doc;
   Bindings bindings;
   indexPlacement(lib, d, bindings);
+  lap("indexPlacement");
   connectSignals(d, bindings, doc);
+  lap("connectSignals");
   reserveFixed(lib, d, bindings);
+  lap("reserveFixed");
   sortFixedEnds();
+  lap("sortFixedEnds");
   connectMacroPorts(bindings.macroPorts, lib, d);
+  lap("connectMacroPorts");
   for (auto &n : NETS) {
     bounds(n);
     for (auto &t : n.terms)
       n.routingTop = max(n.routingTop, t.ioL);
   }
+  lap("bounds");
   toggleMacroClaims(false);
   toggleLandingClaims(false);
   for (auto &grid : CUT)
     grid.mergeExclusions();
+  lap("mergeExclusions");
   snapshotFixed();
+  lap("snapshotFixed");
   toggleLandingClaims(true);
   toggleMacroClaims(true);
   reservePorts();
+  lap("reservePorts");
   prepareViaNames(d, lib, doc);
   doc.text = std::move(d.text);
+  lap("prepareViaNames");
   return doc;
 }
 } // namespace brx::io

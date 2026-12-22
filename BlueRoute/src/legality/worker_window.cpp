@@ -161,9 +161,23 @@ set<Witness> windowErrors(int id, const Tree &t, const View &view) {
       errors.insert({p.layer, p.track, p.low, id});
     int tr = p.track + p.inward * asap7::pitchNm[p.layer];
     int c = asap7::cornerNm[p.layer];
+    // DRT unites a net's pin shapes and its routed wires into one polygon,
+    // so touching or overlapping intervals of one owner have corners only at
+    // the ends of their union. Testing each interval alone reports a superset.
+    vector<Iv> metal;
     for (auto q : nearby(view, p.layer, tr * KS, (p.low - c) * KS, (p.high + c) * KS))
-      if (q.physical && !isHalo(q.net))
-        corners(errors, p, tr, q.lo / KS, q.hi / KS, mergedOwner(q.net));
+      if (q.physical && !isHalo(q.net)) {
+        q.net = mergedOwner(q.net);
+        metal.push_back(q);
+      }
+    if (unitedCorners)
+      sort(metal.begin(), metal.end(), [](Iv a, Iv b) { return tie(a.net, a.lo, a.hi) < tie(b.net, b.lo, b.hi); });
+    for (size_t j = 0; j < metal.size();) {
+      Iv u = metal[j++];
+      while (unitedCorners && j < metal.size() && metal[j].net == u.net && metal[j].lo <= u.hi)
+        u.hi = max(u.hi, metal[j++].hi);
+      corners(errors, p, tr, u.lo / KS, u.hi / KS, u.net);
+    }
   }
   // A candidate can face a pre-existing pad through the inward neighbor.
   for (auto run : t.runs) {

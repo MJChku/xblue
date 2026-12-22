@@ -10,6 +10,7 @@ Set `ASAP7_LEF_DIR` to the ASAP7 LEF directory (for example `OpenROAD-flow-scrip
 - `test-bridge`: a trapped M4 landing between two fixed conductor ends.
 - `test-reconnect-end`: a four-terminal subtree with an illegal end, repaired while both branches keep their anchors.
 - `test-access-drc`: eleven small placed DEFs routed and measured with OpenROAD's `drt::check_drc`.
+- `test-macro-lead-gap`: a crop of `leon3_vta_noc` where a macro pin's lead and a routed wire of the same net sit 11 nm apart on one M4 track; they must be joined, with 0 DRC markers.
 - `test-v5-macro`: a crop of `riscv32i` with a route from an SRAM macro pin up to M6. Every V5 must pass the stock KLayout deck's `V5.M6.AUX.2` rule.
 
 ## Other targets

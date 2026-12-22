@@ -112,3 +112,10 @@ build/test_reconnect_end: tests/flow/reconnect_end.cpp $(filter-out build/main.o
 test: test-v5-macro
 test-v5-macro: brx
 	bash tests/flow/v5_macro.sh
+
+# leon3_vta_noc crop: a same-net M4 gap of 11 nm between a private macro lead
+# and a routed run on its track must be filled. 1 brx + 1 DRT probe, ~5 s.
+.PHONY: test-macro-lead-gap
+test: test-macro-lead-gap
+test-macro-lead-gap: brx
+	PYTHONDONTWRITEBYTECODE=1 python3 tests/flow/macro_lead_gap.py

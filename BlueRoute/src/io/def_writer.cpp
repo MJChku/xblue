@@ -38,24 +38,46 @@ Emission emission(const Net &N) {
   }
   if (!N.leads.empty()) {
     // Private leads and movable routes can enter the same conductor from
-    // opposite sides. Serialize each touching collinear union once, including
-    // the newly fitted macro landing, so extraction sees a single wire.
-    map<pair<int, int>, vector<pair<int, int>>> spans;
+    // opposite sides. Serialize each collinear union once, including the newly
+    // fitted macro landing, so extraction sees a single wire. A lead is
+    // indexed as the net's own metal, so the fit lets a route of the same net
+    // end within the same-track gap S of it without touching. Apply R1 to
+    // leads as to routed runs: measure the metal including every via pad on
+    // the track and fill a gap shorter than S. Otherwise the lead's line end
+    // faces the route's at less than the EOL and end-to-end spacing.
+    struct Span {
+      int a, b, lo, hi; // centerline and metal extent along the track (nm)
+    };
+    map<pair<int, int>, vector<Span>> spans;
     for (auto w : result.wires) {
       bool h = LI[w.layer].vert;
-      spans[{w.layer, h ? w.y1 : w.x1}].emplace_back(h ? w.x1 : w.y1, h ? w.x2 : w.y2);
+      int a = h ? w.x1 : w.y1, b = h ? w.x2 : w.y2, e = LI[w.layer].ext / KS;
+      spans[{w.layer, h ? w.y1 : w.x1}].push_back({a, b, a - e, b + e});
     }
-    for (auto s : N.leads)
-      spans[{s.L, s.t / KS}].emplace_back(s.a / KS, s.b / KS);
+    for (auto s : N.leads) {
+      int a = s.a / KS, b = s.b / KS, e = LI[s.L].ext / KS, pad = LI[s.L].pad / KS;
+      Span span{a, b, a - e, b + e};
+      for (auto v : N.leadCuts) {
+        int cross = LI[s.L].vert ? v.x : v.y, along = LI[s.L].vert ? v.y : v.x;
+        if ((v.k == s.L || v.k - 1 == s.L) && cross == s.t && s.a <= along && along <= s.b) {
+          span.lo = min(span.lo, along / KS - pad);
+          span.hi = max(span.hi, along / KS + pad);
+        }
+      }
+      spans[{s.L, s.t / KS}].push_back(span);
+    }
     result.wires.clear();
     for (auto &[key, ranges] : spans) {
       auto [l, tr] = key;
-      int width = 2 * LI[l].ext / KS;
-      sort(ranges.begin(), ranges.end());
+      int gap = LI[l].S / KS;
+      sort(ranges.begin(), ranges.end(), [](const Span &x, const Span &y) { return tie(x.lo, x.a) < tie(y.lo, y.a); });
       for (size_t i = 0; i < ranges.size();) {
-        auto [a, b] = ranges[i++];
-        while (i < ranges.size() && ranges[i].first <= b + width)
-          b = max(b, ranges[i++].second);
+        auto [a, b, lo, hi] = ranges[i++];
+        while (i < ranges.size() && ranges[i].lo < hi + gap) {
+          a = min(a, ranges[i].a);
+          b = max(b, ranges[i].b);
+          hi = max(hi, ranges[i++].hi);
+        }
         result.wires.push_back(LI[l].vert ? Wire{l, a, tr, b, tr} : Wire{l, tr, a, tr, b});
       }
     }
