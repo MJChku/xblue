@@ -19,7 +19,7 @@ as SystemVerilog through VB.
 | `VB` | The SystemVerilog embedding (`VB/README.md`): width-indexed syntax, IEEE 1800 elaboration, semantics as Mealy machines, hierarchy congruence, simulator (`= semantics`, proved), emitter, `lake exe vb`. |
 | `XBlue` | Guarded atomic rules with designer-written schedules (`≫`, `∥`), the Bluespec-style syntax (`XBlue/BSV.lean`), lowering to VB (`XBlue/Lower.lean`), emission (`XBlue/Emit.lean`). |
 | `Examples` | Example designs with their proofs (`Examples/`). |
-| `BlueRoute` | `brx`, a sign-off-clean detailed router for ASAP7 (C++, `BlueRoute/README.md`): routes a placed DEF to a routed DEF with zero DRC markers, deterministic at any thread count. |
+| `BlueRoute` | `brx`, a sign-off-clean detailed router (C++, `BlueRoute/README.md`; ASAP7 supported today): routes a placed DEF to a routed DEF with zero DRC markers, deterministic at any thread count. |
 
 xblue is by Jiahui Ye and Jiacheng Ma, under the MIT License (see
 `LICENSE`); third-party material is listed in `NOTICE`.

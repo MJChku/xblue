@@ -1,6 +1,6 @@
 # blue-route
 
-blue-route is a detailed router for the ASAP7 7 nm predictive PDK. It turns a placed DEF into a routed DEF.
+blue-route is a detailed router: it turns a placed DEF into a routed DEF with zero DRC markers. Layers, tracks, vias and pins come from the LEF; the design rules are a calibrated rule set per technology. The supported technology today is ASAP7 (7 nm predictive PDK); see Limits.
 
 It does all of the routing itself:
 
@@ -85,7 +85,7 @@ blue-route is judged with OpenROAD's checker. The checker is not part of this to
 
 ## Current scope and limits
 
-- **ASAP7 only.** The rule set in `src/core/legality.cpp` and `src/legality/` is calibrated against `drt::check_drc` on ASAP7: line-end and keep-out, spacing, corner spacing, minimum area and cut rules. A LEF rule it doesn't model stops the run with an error. Other technologies need their own calibrated rules.
+- **One technology so far: ASAP7.** The routing algorithms read the technology from the LEF, but the design-rule set in `src/core/legality.cpp` and `src/legality/` is calibrated against `drt::check_drc` on ASAP7 (line-end and keep-out, spacing, corner spacing, minimum area, cut rules), and the top routing layer is fixed at M7 (`MAXL` in `include/brx/construction_policy.hpp`). A LEF rule it doesn't model stops the run with an error rather than risk an illegal route. Another PDK needs its rule set added and calibrated.
 - **Routing layers M2–M7.** M1 is used only for pin access.
 - **Up to 16 threads.**
 - **No macros or SRAM blocks yet.** Their tests are pending on the ORFS ASAP7 reference designs.
