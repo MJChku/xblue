@@ -11,7 +11,7 @@ constexpr const char *usage =
     "  --lef-dir DIR   the technology LEF and the cell LEFs in DIR that the DEF uses\n"
     "  --def FILE      placed input DEF\n"
     "  --out FILE      routed output DEF\n"
-    "  --threads N     worker threads, 1-128 (default 1); the output does not depend on N\n"
+    "  --threads N     worker threads, 1-128 (default 16); the output does not depend on N\n"
     "  --seed S        refinement seed (default 701)";
 unsigned number(const string &input) {
   unsigned value;
@@ -85,7 +85,7 @@ int main(int argc, char **argv) try {
   }
   vector<string> lefs, lefDirs;
   string def, out;
-  unsigned threads = 1, seed = 701;
+  unsigned threads = 16, seed = 701;
   set<string> seen;
   for (int i = 1; i < argc; ++i) {
     string flag = argv[i];

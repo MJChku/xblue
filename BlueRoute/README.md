@@ -83,7 +83,7 @@ The brx log is `logs/.../5_2_brx.log`, and the routed DEF stays in the results d
       --def placed.def --out routed.def --threads 16
 ```
 
-- `--threads` is 1 to 128, and defaults to 1. The output is the same for any thread count.
+- `--threads` is 1 to 128, and defaults to 16. The output is the same for any thread count.
 - `--seed` defaults to 701.
 - `./brx --help` lists the options.
 - The input is a placed DEF with no signal routing, such as ORFS's `5_1_grt` or `4_cts` result written with `write_def`. A net that already has signal routing stops the run with an error naming that net, and nothing is written.

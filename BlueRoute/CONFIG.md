@@ -15,7 +15,7 @@ make -j12
 | `--lef FILE` | Repeat for the ASAP7 1× technology and cell libraries. Supply every referenced master and the calibrated named vias. |
 | `--def FILE` | Placed, uncompressed DEF in 1,000 DBU/µm with a rectangular die at the origin and preferred tracks for M2–M7. |
 | `--out FILE` | Routed DEF. Its parent directory must exist. The binary replaces the destination atomically after both geometry audits. |
-| `--threads N` | OpenMP worker count, 1–128 inclusive. Defaults to 1. The output does not depend on it. |
+| `--threads N` | OpenMP worker count, 1–128 inclusive. Defaults to 16. The output does not depend on it. |
 | `--seed S` | Unsigned 32-bit seed for refinement. Defaults to 701. |
 | `--help` | Print the command syntax. |
 
