@@ -1,0 +1,11 @@
+/-- FIFO2.v's invariant, on the lowered design's state: a FIFO2 is never empty
+    (`empty_reg = 0`) and full (`full_reg = 0`) at once. Reset sets `full_reg`; an
+    enqueue alone sets `empty_reg`, a dequeue alone `full_reg`. Under it exactly one of
+    data0's three sources is selected, so the optimized `di ? enqD : (d1 ? data1 : data0)`
+    is the lowered AND-OR (Opt/from_lowered.py, `fifo2_patches`). -/
+def Inv (a b : WireMap) : Prop :=
+  (a "c_f2d_empty_reg" 1 ||| a "c_f2d_full_reg" 1) = 1#1 ∧
+  (a "c_d2e_empty_reg" 1 ||| a "c_d2e_full_reg" 1) = 1#1 ∧
+  (a "c_e2w_empty_reg" 1 ||| a "c_e2w_full_reg" 1) = 1#1 ∧
+  (a "c_retired_empty_reg" 1 ||| a "c_retired_full_reg" 1) = 1#1 ∧
+  (a "c_squashed_empty_reg" 1 ||| a "c_squashed_full_reg" 1) = 1#1

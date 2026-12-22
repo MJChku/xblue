@@ -1,0 +1,65 @@
+// Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "brx/constructor.hpp"
+
+void complete(const vector<int> &order) {
+  Router router;
+  r2on = false;
+  auto dropHalos = [&]() -> long long {
+    long long nd = 0;
+    int W = 4000;
+    vector<array<int, 4>> box;
+    for (auto &N : NETS)
+      if (N.opens > 0)
+        for (auto &T : N.terms)
+          if (!T.acc.empty())
+            box.push_back({T.acc[0].x - W, T.acc[0].y - W, T.acc[0].x + W, T.acc[0].y + W});
+    for (int ni = 0; ni < (int)NETS.size(); ni++) {
+      Net &N = NETS[ni];
+      vector<array<int, 4>> keep;
+      for (auto &h : N.haloIv) {
+        const auto &Ly = LI[h[0]];
+        int c = h[1]; // track coordinate
+        int x0 = Ly.vert ? c : h[2], x1 = Ly.vert ? c : h[3], y0 = Ly.vert ? h[2] : c,
+            y1 = Ly.vert ? h[3] : c;
+        bool hit = false;
+        for (auto &b : box)
+          if (x1 >= b[0] && x0 <= b[2] && y1 >= b[1] && y0 <= b[3]) {
+            hit = true;
+            break;
+          }
+        if (hit) {
+          OCC[h[0]].del(h[1], h[2], h[3], ni);
+          nd++;
+        } else
+          keep.push_back(h);
+      }
+      N.haloIv.swap(keep);
+    }
+    return nd;
+  };
+
+  long long sinks = 0;
+  for (const auto &net : NETS)
+    sinks += max(0, int(net.terms.size()) - 1);
+  const long long budget = 32 * sinks;
+  for (int pass = 0; pass < 4; ++pass) {
+    int remaining = count_if(NETS.begin(), NETS.end(), [](const Net &net) { return net.opens > 0; });
+    if (!remaining)
+      return;
+    if (pass)
+      dropHalos();
+    critShoveOK = pass >= 1;
+    for (int id : order)
+      if (NETS[id].opens) {
+        gWork = 0;
+        gWorkCap = pass ? budget * pass : max(5000LL, budget / remaining);
+        gClk = NETS[id].crit;
+        router.routeNet(id, true);
+        gClk = false;
+        gWorkCap = 0;
+      }
+  }
+  for (const auto &net : NETS)
+    if (net.opens)
+      throw runtime_error("construction left an open on " + net.name);
+}

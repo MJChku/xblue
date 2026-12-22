@@ -1,0 +1,29 @@
+-- Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+
+import VB.Ops
+import VB.Parse.Parser
+import VB.Syntax
+import VB.Elab
+import VB.Sched
+import VB.Mealy
+import VB.Sem
+import VB.Flatten
+import VB.Sim
+import VB.Emit
+import VB.Theory
+import VB.Proof.WellShaped
+import VB.Proof.Kahn
+import VB.Proof.SchedPerm
+import VB.Proof.SchedTopo
+import VB.Proof.EvalReads
+import VB.Proof.SchedIndep
+import VB.Proof.OutDeps
+import VB.Proof.DesignCongr
+import VB.Proof.ElabWidths
+import VB.Proof.FlatRename
+import VB.OptDef
+import VB.Proof.OptExpr
+import VB.Proof.OptSolve
+import VB.Proof.OptDce
+import VB.Proof.OptSound
+import VB.Opt

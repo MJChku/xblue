@@ -1,0 +1,44 @@
+name = "xblue"
+version = "0.1.0"
+defaultTargets = ["VB", "XBlue", "Examples", "Tests", "vb"]
+
+# xblue: hardware written as Bluespec-style rules, with proofs.
+#   VB    — the SystemVerilog embedding: elaborated syntax, denotational
+#           semantics (Mealy machines), parser, elaborator, simulator,
+#           emitter (see VB/README.md).
+#   XBlue — guarded atomic rules with designer-written schedules, the
+#           Bluespec syntax (`xblue module … endmodule`), lowering to VB.
+#   Examples — example designs with their proofs.  Tests — regressions.
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "29af5245bafea7d69fdca69591450f60b916ed71"
+
+[[lean_lib]]
+name = "VB"
+
+[[lean_lib]]
+name = "XBlue"
+moreLeanArgs = ["-M", "28672", "-j", "1"]
+globs = ["XBlue.+"]
+
+# Example designs (Bluespec feature tour, CcNoc cache-coherent NoC, FIFOs)
+[[lean_lib]]
+name = "Examples"
+moreLeanArgs = ["-M", "28672", "-j", "1"]
+globs = ["Examples.+"]
+
+# Regression checks
+[[lean_lib]]
+name = "Tests"
+globs = ["Tests.+"]
+
+# `lake exe vb <command> …`: parse/elaborate/simulate/emit with VB (VB/Main.lean)
+[[lean_exe]]
+name = "vb"
+root = "VB.Main"

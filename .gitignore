@@ -1,0 +1,19 @@
+# build outputs and environments
+.lake/
+tools/.build/
+tools/.venv/
+**/__pycache__/
+# logs and run state
+logs/
+# vendored binaries and large traces
+**/.tools/
+**/.python/
+*.deb
+*.so
+**/rule-trace.jsonl
+
+# web viewer output
+web/out/
+# playground and explorer scratch
+tools/playground/.work/
+tools/web/trace/.gen/

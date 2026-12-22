@@ -1,0 +1,7 @@
+xblue is licensed under the MIT License (see LICENSE).
+Authors: Jiahui Ye and Jiacheng Ma.
+
+Third-party material:
+
+- Examples/CcNoc/: a port of the design in MJChku/bsv-cc-noc-design, parts
+  of which carry MIT-licensed notices.
