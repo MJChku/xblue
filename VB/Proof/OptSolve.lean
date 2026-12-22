@@ -262,11 +262,11 @@ theorem cseOr_eval {cs : CseTab} {ρ : Env} {μ : Mems} (h : CsHold cs ρ μ) {w
   | some y => exact cseFind_eval h e y hc
 
 /-- Rewriting the items, recording definitions that hold: each new item evaluates alike. -/
-theorem rwItems_rel (nv : Nat) (width : VarId → Nat) (inl : VarId → AnyExpr → Bool)
+theorem rwItemsWith_rel (cfg : PPARewrite.Config) (nv : Nat) (width : VarId → Nat) (inl : VarId → AnyExpr → Bool)
     (cseOk : VarId → Bool) (ρ : Env) (μ : Mems) :
     ∀ (c : List CombItem) (σ : Defs) (cs : CseTab), DefsHold σ ρ μ → CsHold cs ρ μ → EqHold c ρ μ →
       (∀ it ∈ c, it.simple nv width = true) →
-      Rel2 (ItemRel ρ μ) c (rwItems inl cseOk σ cs c) := by
+      Rel2 (ItemRel ρ μ) c (rwItemsWith cfg inl cseOk σ cs c) := by
   intro c
   induction c with
   | nil => intros; exact Rel2.nil
@@ -274,14 +274,14 @@ theorem rwItems_rel (nv : Nat) (width : VarId → Nat) (inl : VarId → AnyExpr 
       intro σ cs hσ hcs hE hsim
       obtain ⟨x, w, e, h1, -⟩ := simple_spec nv width it (hsim it List.mem_cons_self)
       subst h1
-      have hev : (rwE σ e).eval ρ μ = e.eval ρ μ := eval_rwE σ ρ μ hσ e
+      have hev : (rwEWith cfg σ e).eval ρ μ = e.eval ρ μ := eval_rwEWith cfg σ ρ μ hσ e
       have hx : ρ.getD x default = ⟨w, e.eval ρ μ⟩ := hE _ List.mem_cons_self x w e rfl
-      have hev2 : (if cseOk x then cseOr cs (rwE σ e) else rwE σ e).eval ρ μ = e.eval ρ μ := by
+      have hev2 : (if cseOk x then cseOr cs (rwEWith cfg σ e) else rwEWith cfg σ e).eval ρ μ = e.eval ρ μ := by
         split
         · rw [cseOr_eval hcs, hev]
         · exact hev
-      simp only [rwItems]
-      generalize he' : (if cseOk x = true then cseOr cs (rwE σ e) else rwE σ e) = e' at hev2 ⊢
+      simp only [rwItemsWith]
+      generalize he' : (if cseOk x = true then cseOr cs (rwEWith cfg σ e) else rwEWith cfg σ e) = e' at hev2 ⊢
       refine Rel2.cons ⟨x, w, e, e', rfl, rfl, hev2⟩ (ih _ _ ?_ ?_ ?_ ?_)
       · by_cases hr : inl x ⟨w, e'⟩ = true
         · simp only [hr, if_true]; exact hσ.insert x ⟨w, e'⟩ (by rw [hx, hev2])
@@ -294,5 +294,7 @@ theorem rwItems_rel (nv : Nat) (width : VarId → Nat) (inl : VarId → AnyExpr 
           · exact hcs.insert _ x ⟨w, e'⟩ (by rw [hx, hev2])
       · exact fun it hit => hE it (List.mem_cons_of_mem _ hit)
       · exact fun it hit => hsim it (List.mem_cons_of_mem _ hit)
+
+abbrev rwItems_rel := rwItemsWith_rel {}
 
 end VB

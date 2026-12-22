@@ -1,6 +1,6 @@
 -- Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
-import XBlue.Lower.Fast
-import XBlue.Emit.Check
+import XBlue.Emit.MemoTranslate
+import XBlue.Emit.CachedCheck
 import XBlue.Emit.Names
 import XBlue.Emit.Shapes
 import VB.RoundTrip
@@ -214,9 +214,9 @@ def optCheap : Nat := 1
 /-- The shared core, simplified (`VB.Module.optimize`: constants and copies folded, dead wires
     dropped, small single-use wires inlined, wires named after the rules). The result is
     equivalent to the input whatever the names (`VB.optimize_equiv`). -/
-def optCore (d : Design S) (core0 : VB.Module) : VB.Module :=
+def optCore (d : Design S) (core0 : VB.Module) (cfg : VB.PPARewrite.Config := {}) : VB.Module :=
   let tbl := hintTable (bindHints d d.sched).toArray core0
-  core0.optimize optLimit optCheap (keepWire tbl) (fun x => !tbl.contains x) (fun m => optNames tbl m)
+  core0.optimize optLimit optCheap (keepWire tbl) (fun x => !tbl.contains x) (fun m => optNames tbl m) cfg
 
 /-! ## Shells -/
 

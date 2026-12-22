@@ -88,13 +88,13 @@ theorem eval_mkCmp {w : Nat} (op : CmpOp) (a b : Expr w) (ρ : Env) (μ : Mems) 
 def DefsHold (σ : Defs) (ρ : Env) (μ : Mems) : Prop :=
   ∀ x a, σ[x]? = some a → ρ.getD x default = ⟨a.w, a.e.eval ρ μ⟩
 
-theorem eval_rwE (σ : Defs) (ρ : Env) (μ : Mems) (hσ : DefsHold σ ρ μ) :
-    ∀ {w : Nat} (e : Expr w), (rwE σ e).eval ρ μ = e.eval ρ μ := by
+theorem eval_rwEWith (cfg : PPARewrite.Config) (σ : Defs) (ρ : Env) (μ : Mems) (hσ : DefsHold σ ρ μ) :
+    ∀ {w : Nat} (e : Expr w), (rwEWith cfg σ e).eval ρ μ = e.eval ρ μ := by
   intro w e
   induction e with
   | const v => rfl
   | var x w =>
-      simp only [rwE]
+      simp only [rwEWith]
       split
       · rename_i a ha
         split
@@ -106,18 +106,20 @@ theorem eval_rwE (σ : Defs) (ρ : Env) (μ : Mems) (hσ : DefsHold σ ρ μ) :
           simp [Val.get]
         · rfl
       · rfl
-  | mem m w a ih => simp only [rwE, Expr.eval, ih]
-  | un op e ih => simp only [rwE, eval_fold1, Expr.eval, ih]
-  | bin op a b iha ihb => simp only [rwE, eval_fold1, Expr.eval, iha, ihb]
-  | cmp op a b iha ihb => simp only [rwE, eval_mkCmp, Expr.eval, iha, ihb]
-  | red op e ih => simp only [rwE, eval_fold1, Expr.eval, ih]
-  | shift op e n ihe ihn => simp only [rwE, eval_fold1, Expr.eval, ihe, ihn]
-  | mux c t e ihc iht ihe => simp only [rwE, eval_mkMux, Expr.eval, ihc, iht, ihe]
-  | concat a b iha ihb => simp only [rwE, eval_fold1, Expr.eval, iha, ihb]
-  | repl n e ih => simp only [rwE, eval_fold1, Expr.eval, ih]
-  | zext v e ih => simp only [rwE, eval_mkZext, Expr.eval, ih]
-  | sext v e ih => simp only [rwE, eval_fold1, Expr.eval, ih]
-  | extract lo v e ih => simp only [rwE, eval_fold1, Expr.eval, ih]
-  | dynExtract v e o ihe iho => simp only [rwE, eval_fold1, Expr.eval, ihe, iho]
+  | mem m w a ih => simp only [rwEWith, Expr.eval, ih]
+  | un op e ih => simp only [rwEWith, eval_fold1, Expr.eval, ih]
+  | bin op a b iha ihb => simp only [rwEWith, PPARewrite.eval_bin _ _ _ _ _ ρ μ (fun e => eval_fold1 e ρ μ), Expr.eval, iha, ihb]
+  | cmp op a b iha ihb => simp only [rwEWith, eval_mkCmp, Expr.eval, iha, ihb]
+  | red op e ih => simp only [rwEWith, eval_fold1, Expr.eval, ih]
+  | shift op e n ihe ihn => simp only [rwEWith, PPARewrite.eval_shift _ _ _ _ _ ρ μ (fun e => eval_fold1 e ρ μ), Expr.eval, ihe, ihn]
+  | mux c t e ihc iht ihe => simp only [rwEWith, PPARewrite.eval_mux _ mkMux ρ μ (fun c t e => eval_mkMux c t e ρ μ), Expr.eval, ihc, iht, ihe]
+  | concat a b iha ihb => simp only [rwEWith, eval_fold1, Expr.eval, iha, ihb]
+  | repl n e ih => simp only [rwEWith, eval_fold1, Expr.eval, ih]
+  | zext v e ih => simp only [rwEWith, eval_mkZext, Expr.eval, ih]
+  | sext v e ih => simp only [rwEWith, eval_fold1, Expr.eval, ih]
+  | extract lo v e ih => simp only [rwEWith, eval_fold1, Expr.eval, ih]
+  | dynExtract v e o ihe iho => simp only [rwEWith, PPARewrite.eval_lane _ _ _ _ _ ρ μ (fun e => eval_fold1 e ρ μ), Expr.eval, ihe, iho]
+
+abbrev eval_rwE := @eval_rwEWith {}
 
 end VB

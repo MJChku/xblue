@@ -40,16 +40,17 @@ theorem equiv_of_evalComb' (m : Module) (c' : Array CombItem)
     rw [this]
 
 /-- Constant folding and wire replacement. -/
-def Module.optSubst (m : Module) (inl : VarId → AnyExpr → Bool) (cseOk : VarId → Bool) : Module :=
+def Module.optSubst (m : Module) (inl : VarId → AnyExpr → Bool) (cseOk : VarId → Bool)
+    (cfg : PPARewrite.Config := {}) : Module :=
   let nv := m.vars.size
   let wd := fun x => (m.vars[x]!).width
-  let c' := (rwItems inl cseOk {} {} m.comb.toList).toArray
+  let c' := (rwItemsWith cfg inl cseOk {} {} m.comb.toList).toArray
   if m.chkSWTopo kd0 && m.comb.all (·.simple nv wd) &&
       ({ m with comb := c' } : Module).chkSWTopo kd0 && c'.all (·.simple nv wd)
   then { m with comb := c' } else m
 
-theorem rwItems_length (inl : VarId → AnyExpr → Bool) (cseOk : VarId → Bool) :
-    ∀ (c : List CombItem) (σ : Defs) (cs : CseTab), (rwItems inl cseOk σ cs c).length = c.length := by
+theorem rwItemsWith_length (cfg : PPARewrite.Config) (inl : VarId → AnyExpr → Bool) (cseOk : VarId → Bool) :
+    ∀ (c : List CombItem) (σ : Defs) (cs : CseTab), (rwItemsWith cfg inl cseOk σ cs c).length = c.length := by
   intro c
   induction c with
   | nil => intro σ cs; rfl
@@ -58,14 +59,17 @@ theorem rwItems_length (inl : VarId → AnyExpr → Bool) (cseOk : VarId → Boo
       cases it with
       | assign lv e =>
           cases lv with
-          | var x lo v => simp only [rwItems, List.length_cons, ih]
-          | dyn x v o => simp only [rwItems, List.length_cons, ih]
-          | mem m a lo v => simp only [rwItems, List.length_cons, ih]
-      | proc ws b => simp only [rwItems, List.length_cons, ih]
-      | instOut k j lv => simp only [rwItems, List.length_cons, ih]
+          | var x lo v => simp only [rwItemsWith, List.length_cons, ih]
+          | dyn x v o => simp only [rwItemsWith, List.length_cons, ih]
+          | mem m a lo v => simp only [rwItemsWith, List.length_cons, ih]
+      | proc ws b => simp only [rwItemsWith, List.length_cons, ih]
+      | instOut k j lv => simp only [rwItemsWith, List.length_cons, ih]
 
-theorem optSubst_equiv (m : Module) (inl : VarId → AnyExpr → Bool) (cseOk : VarId → Bool) :
-    Mealy.Equiv (m.optSubst inl cseOk).flatDen m.flatDen := by
+abbrev rwItems_length := rwItemsWith_length {}
+
+theorem optSubst_equiv (m : Module) (inl : VarId → AnyExpr → Bool) (cseOk : VarId → Bool)
+    (cfg : PPARewrite.Config := {}) :
+    Mealy.Equiv (m.optSubst inl cseOk cfg).flatDen m.flatDen := by
   unfold Module.optSubst
   dsimp only
   split
@@ -75,9 +79,9 @@ theorem optSubst_equiv (m : Module) (inl : VarId → AnyExpr → Bool) (cseOk : 
     apply equiv_of_evalComb'
     intro μ ρ0 h0
     refine evalComb_rel m _ h1 h3 h2 h4 ?_ ?_ μ ρ0 h0
-    · simp [rwItems_length]
+    · simp [rwItemsWith_length]
     · intro μ ρ hE i hi1 hi2
-      have := (rwItems_rel m.vars.size (fun x => (m.vars[x]!).width) inl cseOk ρ μ
+      have := (rwItemsWith_rel cfg m.vars.size (fun x => (m.vars[x]!).width) inl cseOk ρ μ
         m.comb.toList {} {} (DefsHold.empty ρ μ) (CsHold.empty ρ μ) hE (fun it hit => h2 it (by simpa using hit))).get
       have h := this.2 i (by simpa using hi1) (by simpa using hi2)
       rw [Array.getElem_toList] at h

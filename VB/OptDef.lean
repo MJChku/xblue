@@ -1,6 +1,6 @@
 -- Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 
-import VB.Sem
+import VB.Opt.PPA.PPARewrite
 import VB.Sched
 import VB.Proof.ExprEq
 import Std.Data.HashMap
@@ -74,25 +74,27 @@ abbrev Defs := Std.HashMap VarId AnyExpr
 
 /-- Rewrite: variables with a recorded definition (of the variable's width) are
     replaced by it, then each node is simplified. -/
-def rwE (σ : Defs) : {w : Nat} → Expr w → Expr w
+def rwEWith (cfg : PPARewrite.Config) (σ : Defs) : {w : Nat} → Expr w → Expr w
   | _, .const v => .const v
   | w, .var x _ =>
       match σ[x]? with
       | some a => if h : a.w = w then h ▸ a.e else .var x w
       | none => .var x w
-  | _, .mem m w a => .mem m w (rwE σ a)
-  | _, .un op e => fold1 (.un op (rwE σ e))
-  | _, .bin op a b => fold1 (.bin op (rwE σ a) (rwE σ b))
-  | _, .cmp op a b => mkCmp op (rwE σ a) (rwE σ b)
-  | _, .red op e => fold1 (.red op (rwE σ e))
-  | _, .shift op e n => fold1 (.shift op (rwE σ e) (rwE σ n))
-  | _, .mux c t e => mkMux (rwE σ c) (rwE σ t) (rwE σ e)
-  | _, .concat a b => fold1 (.concat (rwE σ a) (rwE σ b))
-  | _, .repl n e => fold1 (.repl n (rwE σ e))
-  | _, .zext v e => mkZext v (rwE σ e)
-  | _, .sext v e => fold1 (.sext v (rwE σ e))
-  | _, .extract lo v e => fold1 (.extract lo v (rwE σ e))
-  | _, .dynExtract v e o => fold1 (.dynExtract v (rwE σ e) (rwE σ o))
+  | _, .mem m w a => .mem m w (rwEWith cfg σ a)
+  | _, .un op e => fold1 (.un op (rwEWith cfg σ e))
+  | _, .bin op a b => PPARewrite.bin cfg.arithmetic fold1 op (rwEWith cfg σ a) (rwEWith cfg σ b)
+  | _, .cmp op a b => mkCmp op (rwEWith cfg σ a) (rwEWith cfg σ b)
+  | _, .red op e => fold1 (.red op (rwEWith cfg σ e))
+  | _, .shift op e n => PPARewrite.shift cfg.lateShift fold1 op (rwEWith cfg σ e) (rwEWith cfg σ n)
+  | _, .mux c t e => PPARewrite.mux cfg.muxes mkMux (rwEWith cfg σ c) (rwEWith cfg σ t) (rwEWith cfg σ e)
+  | _, .concat a b => fold1 (.concat (rwEWith cfg σ a) (rwEWith cfg σ b))
+  | _, .repl n e => fold1 (.repl n (rwEWith cfg σ e))
+  | _, .zext v e => mkZext v (rwEWith cfg σ e)
+  | _, .sext v e => fold1 (.sext v (rwEWith cfg σ e))
+  | _, .extract lo v e => fold1 (.extract lo v (rwEWith cfg σ e))
+  | _, .dynExtract v e o => PPARewrite.lane cfg.lanes v fold1 (rwEWith cfg σ e) (rwEWith cfg σ o)
+
+abbrev rwE := rwEWith {}
 
 /-! ## Combinational items -/
 
@@ -146,16 +148,18 @@ def Expr.isAtomE {w : Nat} : Expr w → Bool
     definition);
     `inl x e'` says whether the rewritten definition of `x` is recorded for the items
     after it. -/
-def rwItems (inl : VarId → AnyExpr → Bool) (cseOk : VarId → Bool) : Defs → CseTab → List CombItem → List CombItem
+def rwItemsWith (cfg : PPARewrite.Config) (inl : VarId → AnyExpr → Bool) (cseOk : VarId → Bool) : Defs → CseTab → List CombItem → List CombItem
   | _, _, [] => []
   | σ, cs, .assign (.var x lo v) (w := w) e :: rest =>
-      let e1 := rwE σ e
+      let e1 := rwEWith cfg σ e
       let e' : Expr w := if cseOk x then cseOr cs e1 else e1
       let rec_ := inl x ⟨w, e'⟩
       let σ' := if rec_ then σ.insert x ⟨w, e'⟩ else σ
       let cs' := if e'.isAtomE || rec_ then cs else cs.insert e'.hk ((x, ⟨w, e'⟩) :: cs.getD e'.hk [])
-      .assign (.var x lo v) e' :: rwItems inl cseOk σ' cs' rest
-  | σ, cs, it :: rest => it :: rwItems inl cseOk σ cs rest
+      .assign (.var x lo v) e' :: rwItemsWith cfg inl cseOk σ' cs' rest
+  | σ, cs, it :: rest => it :: rwItemsWith cfg inl cseOk σ cs rest
+
+abbrev rwItems := rwItemsWith {}
 
 /-- The variables an item reads. -/
 def CombItem.rd : CombItem → List VarId

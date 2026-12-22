@@ -18,11 +18,15 @@ as SystemVerilog through VB.
 |---|---|
 | `VB` | The SystemVerilog embedding (`VB/README.md`): width-indexed syntax, IEEE 1800 elaboration, semantics as Mealy machines, hierarchy congruence, simulator (`= semantics`, proved), emitter, `lake exe vb`. |
 | `XBlue` | Guarded atomic rules with designer-written schedules (`≫`, `∥`), the Bluespec-style syntax (`XBlue/BSV.lean`), lowering to VB (`XBlue/Lower.lean`), emission (`XBlue/Emit.lean`). |
-| `Examples` | Example designs with their proofs (`Examples/`). |
+| `Examples` | Standalone BOOM out-of-order core, CcNoc cache-coherent system, and language examples (`Examples/`). |
 | `BlueRoute` | `brx`, a sign-off-clean detailed router (C++, `BlueRoute/README.md`; ASAP7 supported today): routes a placed DEF to a routed DEF with zero DRC markers, deterministic at any thread count. |
 
 xblue is by Jiahui Ye and Jiacheng Ma, under the MIT License (see
 `LICENSE`); third-party material is listed in `NOTICE`.
+
+## BOOM
+
+The flagship example is a one-wide RV64 out-of-order core with integer and FP rename, three issue queues, a 32-entry reorder buffer and a pipelined FPU. Emit its optimized SystemVerilog with `lake exe boom-sv BoomCore_rules.sv`. [Design, optimizer settings and plain emission](Examples/Boom/README.md).
 
 ## Writing a design
 

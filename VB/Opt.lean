@@ -76,21 +76,23 @@ def InlinePolicy.inl (p : InlinePolicy) (keep : VarId → Bool) (x : VarId) (a :
     ((p.uses.getD x 0 == 1 && (p.outCopies.contains x || decide (a.e.size ≤ p.limit))) || a.isCheap p.cheap)
 
 def Module.optimize (m : Module) (limit cheap : Nat) (keep cseOk : VarId → Bool)
-    (names : Module → Std.HashMap VarId String) : Module :=
-  let m1 := m.optSubst (fun _ a => a.isAtom) cseOk
+    (names : Module → Std.HashMap VarId String)
+    (cfg : PPARewrite.Config := {}) : Module :=
+  let m1 := m.optSubst (fun _ a => a.isAtom) cseOk cfg
   let live1 := m1.liveSet
   let m2 := m1.optDce (fun x => !live1.contains x)
   let pol := m2.inlinePolicy limit cheap
-  let m3 := m2.optSubst (fun x a => pol.inl keep x a) cseOk
+  let m3 := m2.optSubst (fun x a => pol.inl keep x a || (cfg.lateShift && LateShift.eligible a)) cseOk cfg
   let live3 := m3.liveSet
   let m4 := m3.optDce (fun x => !live3.contains x)
   let nm := names m4
   m4.renameWires (fun x => nm[x]?)
 
-theorem optimize_equiv (m : Module) (limit cheap : Nat) (keep cseOk : VarId → Bool) (names : Module → Std.HashMap VarId String) :
-    Mealy.Equiv (m.optimize limit cheap keep cseOk names).flatDen m.flatDen := by
+theorem optimize_equiv (m : Module) (limit cheap : Nat) (keep cseOk : VarId → Bool) (names : Module → Std.HashMap VarId String)
+    (cfg : PPARewrite.Config := {}) :
+    Mealy.Equiv (m.optimize limit cheap keep cseOk names cfg).flatDen m.flatDen := by
   unfold Module.optimize
   exact (renameWires_equiv _ _).trans <| (optDce_equiv _ _).trans <|
-    (optSubst_equiv _ _ _).trans <| (optDce_equiv _ _).trans (optSubst_equiv _ _ _)
+    (optSubst_equiv _ _ _ cfg).trans <| (optDce_equiv _ _).trans (optSubst_equiv _ _ _ cfg)
 
 end VB

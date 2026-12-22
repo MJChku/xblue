@@ -42,3 +42,7 @@ globs = ["Tests.+"]
 [[lean_exe]]
 name = "vb"
 root = "VB.Main"
+
+[[lean_exe]]
+name = "boom-sv"
+root = "Examples.Boom.Emit"
