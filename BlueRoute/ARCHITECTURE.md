@@ -1,4 +1,4 @@
-# BRX • XBlue-C routing on ASAP7
+# BRX architecture
 
 BRX reads ASAP7 technology LEF, cell LEF and placed DEF, then performs planning, pin access, detailed routing, refinement and closure in one C++ process.
 

@@ -14,26 +14,6 @@ It does not call OpenROAD's global or detailed router, and it does not read rout
 
 Runs are deterministic. The same input and seed give a byte-identical DEF at any thread count.
 
-## Results
-
-These results come from the XBlue-C units on ASAP7.
-
-- **DRC** is the true marker count from OpenROAD's `drt::check_drc` over the whole die, tiled 4×4 so no rule type hits the 10,000-marker report cap.
-- **drt** is OpenROAD's `detailed_route -droute_end_iter 64` on OpenROAD's own global route. These are direct drt output DEFs, with min-area patches intact.
-- **Wall** is measured at 16 threads.
-
-| Design | Router | DRC | Opens | Shorts | Wirelength (µm) | Vias | Wall |
-|---|---|---:|---:|---:|---:|---:|---:|
-| R0B0, 30% util | drt | 1,425 | 0 | 0 | 908,623 | 1,234,548 | 4,914 s |
-| | **blue-route** | **0** | 0 | 0 | **902,063** | **905,968** | **159 s** |
-| R0B0, 65% util | drt | 1,563 | 0 | 0 | 648,316 | 1,183,739 | 28,141 s |
-| | **blue-route** | **0** | 0 | 0 | 657,722 | **960,892** | **259 s** |
-| | blue-route, `BRX_CHAINS=12` | **0** | 0 | 0 | **648,257** | **936,052** | 633 s |
-| L3S0, 45% util | drt | 506 | 0 | 0 | 352,241 | 356,256 | 1,125 s |
-| | **blue-route** | **0** | 0 | 0 | **352,227** | **300,029** | **40 s** |
-
-All blue-route results also pass extracted-timing sign-off at the tt, ss and ff corners, with no lost pins. The drt wall times come from runs on a shared machine. The 633 s run shared the machine with two other routing runs.
-
 ## Requirements
 
 - Linux on x86-64
@@ -70,7 +50,7 @@ ASAP7_LEF_DIR=/path/to/asap7/lef make test        # unit tests, plus native-read
 
 | Variable | Default | Effect |
 |---|---|---|
-| `BRX_CHAINS` | 3 | Number of refinement chains, each an excursion walk followed by polish. More chains give less wire and fewer vias at roughly linear extra time. On R0B0 at 65%, 6 chains gave −0.7% wirelength and 12 gave −1.4%. |
+| `BRX_CHAINS` | 3 | Number of refinement chains, each an excursion walk followed by polish. More chains give less wire and fewer vias at roughly linear extra time. |
 
 All other limits are formulas of the design size. [CONFIG.md](CONFIG.md) documents them.
 

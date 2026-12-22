@@ -6,7 +6,7 @@ Build from this directory with GNU C++17, OpenMP and Make.
 make -j12
 ./brx --lef $ASAP7_LEF_DIR/asap7_tech_1x_201209.lef \
       --lef $ASAP7_LEF_DIR/asap7sc7p5t_28_R_1x_220121a.lef \
-      --def ../../instances/L3S0/pre_route.def \
+      --def placed.def \
       --out runs/example.def --threads 16 --seed 701
 ```
 
