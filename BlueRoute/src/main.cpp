@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/pipeline.hpp"
+#include "brx/io/board_input.hpp"
 #include "brx/physical.hpp"
 namespace {
 constexpr const char *usage =
@@ -43,8 +44,8 @@ int main(int argc, char **argv) try {
   }
   if (lefs.empty() || def.empty() || out.empty())
     throw invalid_argument(usage);
-  if (!threads || threads > 16)
-    throw invalid_argument("--threads must be in [1,16]");
+  if (!threads || threads > 128)
+    throw invalid_argument("--threads must be in [1,128]");
   omp_set_dynamic(0);
   omp_set_num_threads(threads);
   double start = now();
@@ -52,6 +53,7 @@ int main(int argc, char **argv) try {
   cerr << "[input] " << fixed << setprecision(3) << now() - start << " s, " << NETS.size() << " nets\n";
   assignAccess();
   construct(threads);
+  brx::io::attachMacroLandings();
   fixMinArea();
   fixR2();
   auditLayout();

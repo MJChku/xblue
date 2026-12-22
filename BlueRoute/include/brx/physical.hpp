@@ -19,5 +19,12 @@ struct Emission {
 };
 inline vector<vector<PinShape>> pinGeometry;
 Emission emission(const Net &);
+// Maximal conductor centerlines and their physical terminal-component identifiers.
+struct ComponentRun {
+  Seg run;
+  int group;
+};
+vector<ComponentRun> componentRuns(int id, const Net &net);
+vector<int> terminalGroups(int id, const Net &net);
 bool terminalsJoined(int id, const Net &net);
 void auditLayout();

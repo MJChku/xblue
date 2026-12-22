@@ -40,6 +40,9 @@ void repairEndcaps();
 struct View {
   const Patch &base;
   const Patch &candidate;
+  // Set only during fitting of canonical candidates. Every cut is covered
+  // by a run and the runs remain sorted by layer and track across extensions.
+  bool canonicalCandidates = false;
   const Tree &tree(int) const;
   bool shadowed(int id) const { return base.count(id) || candidate.count(id); }
   template <class F> void local(F f) const {
@@ -53,6 +56,7 @@ struct View {
 vector<Iv> nearby(const View &, int layer, int track, int low, int high);
 bool legalize(const Patch &base, Patch &edits, bool closure = false);
 bool connected(int, const Tree &);
+bool supportsPrivateLandings(const Net &, const vector<Seg> &);
 constexpr int fixedOwner(int id) { return id < 0 ? -2 : -3 - id; }
 constexpr int haloOwner(int id) { return INT_MIN + id; }
 constexpr bool isHalo(int tag) { return tag < INT_MIN / 2; }

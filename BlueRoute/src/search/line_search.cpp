@@ -68,7 +68,7 @@ bool Router::lineSearch(Net &N, int netId, const Req &r) {
         ms.push_back(Meet{s == 0 ? i : j, s == 0 ? j : i, x, y, 1});
       }
     for (int Ln : {X.L - 1, X.L + 1}) {
-      if (Ln < 0 || Ln > MAXL)
+      if (Ln < 0 || Ln > netTop)
         continue;
       int kk = max(X.L, Ln);
       for (int j = 0; j < (int)side[o].size(); j++) {
@@ -203,7 +203,7 @@ bool Router::lineSearch(Net &N, int netId, const Req &r) {
         break;
       const LLine X = side[s][i];
       for (int Ln : {X.L - 1, X.L + 1}) {
-        if (Ln < 0 || Ln > MAXL)
+        if (Ln < 0 || Ln > netTop)
           continue;
         if (Ln == 0 && X.lev >= 1 && !(s == 0 && r.L0 == 0) && !(s == 1 && r.Lt == 0))
           continue;
@@ -373,7 +373,7 @@ bool Router::lineSearch(Net &N, int netId, const Req &r) {
         if (X.a == INT_MIN)
           continue;
         for (int Ln : {X.L + 1, X.L - 1}) {
-          if (Ln < 0 || Ln > MAXL || okc >= 2 || tries >= 24)
+          if (Ln < 0 || Ln > netTop || okc >= 2 || tries >= 24)
             continue;
           if (Ln == 0 && X.L != 1)
             continue;

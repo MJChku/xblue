@@ -88,8 +88,7 @@ bool attachPin(Tree &t, int id, int u, Cand a) {
     for (int kind : {0, 1}) {
       q.kind = kind;
       q.at = alongGoal;
-      vector<vector<int>> plans;
-      genPlans(0, kind, s.L, d, plans);
+      const auto &plans = layerPlans(0, kind, s.L, d);
       for (size_t k = 0; k < min<size_t>(plans.size(), 8); ++k) {
         auto &plan = plans[k];
         long long price = (plan.size() - 1 + kind) * 80 * KS;

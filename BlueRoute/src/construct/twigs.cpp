@@ -58,18 +58,32 @@ void Router::netInit(int netId) {
   pdStart(N, s0);
 }
 
-void Router::netPick(int netId) {
+void Router::netPick(int netId, TwigDistances &cache, int newPin) {
   Net &N = NETS[netId];
   int n = (int)N.terms.size();
+  bool rescan = newPin < 0;
+  if (rescan)
+    cache.targets.assign(n, {});
+  size_t firstSegment = rescan ? 0 : cache.segments;
+  int firstPin = rescan ? 0 : newPin, endPin = rescan ? n : min(n, newPin + 1);
   int bu = -1, px = 0, py = 0;
   long long bd = LLONG_MAX;
   for (int u = 0; u < n; u++) {
     if (N.inTree[u] || N.failedT[u])
       continue;
+    auto &best = cache.targets[u];
+    // Earlier candidates, then pin targets, then their original indices
+    // win ties in the full scan. Preserve that order on incremental updates.
+    auto consider = [&](long long distance, int c, int kind, int index, int contact, int x, int y) {
+      if (distance < best.distance ||
+          (distance == best.distance && tie(c, kind, index, contact) <
+                                        tie(best.candidate, best.kind, best.index, best.contact)))
+        best = {distance, c, kind, index, contact, x, y};
+    };
     const Term &T = N.terms[u];
     for (int c = 0; c < ncand(T); c++) {
       int x = termX(T, c), y = termY(T, c);
-      for (int v = 0; v < n; v++)
+      for (int v = firstPin; v < endPin; v++)
         if (N.inTree[v]) {
           const Term &V = N.terms[v];
           for (int vc = 0; vc < ncand(V); vc++) {
@@ -78,15 +92,10 @@ void Router::netPick(int netId) {
             long long d = llabs(termX(V, vc) - x) + llabs(termY(V, vc) - y);
             if (N.pd)
               d += (long long)(pdA * N.plT[v]) + pdL[0];
-            if (d < bd) {
-              bd = d;
-              bu = u;
-              px = termX(V, vc);
-              py = termY(V, vc);
-            }
+            consider(d, c, 0, v, vc, termX(V, vc), termY(V, vc));
           }
         }
-      for (int si = 0; si < (int)N.segs.size(); si++) {
+      for (size_t si = firstSegment; si < N.segs.size(); ++si) {
         const Seg &sg = N.segs[si];
         long long d;
         int qx, qy;
@@ -100,15 +109,17 @@ void Router::netPick(int netId) {
         d = llabs(qx - x) + llabs(qy - y);
         if (N.pd)
           d += pdSegCost(N, si, x, y) + (sg.L < 2 ? pdL[sg.L] : 0);
-        if (d < bd) {
-          bd = d;
-          bu = u;
-          px = qx;
-          py = qy;
-        }
+        consider(d, c, 1, si, 0, qx, qy);
       }
     }
+    if (best.distance < bd) {
+      bd = best.distance;
+      bu = u;
+      px = best.x;
+      py = best.y;
+    }
   }
+  cache.segments = N.segs.size();
   N.pu = bu;
   if (bu < 0)
     return;
@@ -126,7 +137,7 @@ void Router::netPick(int netId) {
   N.pw[3] = min(DIEY, y1 + connMargin);
 }
 
-void Router::netStep(int netId) {
+int Router::netStep(int netId) {
   Net &N = NETS[netId];
   int u = N.pu;
   cx0 = N.pw[0];
@@ -135,7 +146,7 @@ void Router::netStep(int netId) {
   cy1 = N.pw[3];
   inRepair = false;
   curNet = netId;
-  netTop = MAXL;
+  netTop = N.routingTop;
   beamW = 3;
   filterTg = true;
   long long gd;
@@ -146,10 +157,12 @@ void Router::netStep(int netId) {
     pdUpdate(N, u, nsB);
   pdOn = false;
   filterTg = false;
-  if (ok)
+  if (ok) {
     N.inTree[u] = 1;
-  else {
-    N.failedT[u] = 1;
-    N.opens++;
+    // Choosing one of several root contacts invalidates the old alternatives.
+    return lastTgt.kind == 0 && ncand(N.terms[lastTgt.idx]) > 1 ? -1 : u;
   }
+  N.failedT[u] = 1;
+  N.opens++;
+  return int(N.terms.size());
 }

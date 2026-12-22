@@ -4,18 +4,19 @@
 namespace brx {
 vector<Seg> mergeRuns(vector<Seg> runs) {
   sort(runs.begin(), runs.end(), [](auto a, auto b) { return key(a) < key(b); });
-  vector<Seg> result;
+  size_t count = 0;
   for (auto s : runs) {
-    if (!result.empty()) {
-      auto &p = result.back();
+    if (count) {
+      auto &p = runs[count - 1];
       if (p.L == s.L && p.t == s.t && s.a - p.b < 2 * LI[s.L].pad + LI[s.L].S) {
         p.b = max(s.b, p.b);
         continue;
       }
     }
-    result.push_back(s);
+    runs[count++] = s;
   }
-  return result;
+  runs.resize(count);
+  return runs;
 }
 void canonical(Tree &t) {
   sort(t.cuts.begin(), t.cuts.end(), [](auto a, auto b) { return key(a) < key(b); });
@@ -36,8 +37,32 @@ Cost cost(const Tree &t) {
     }
   return c;
 }
+bool supportsPrivateLandings(const Net &n, const vector<Seg> &runs) {
+  if (n.leadCuts.empty())
+    return true;
+  for (const auto &term : n.terms)
+    if (term.needsLanding && none_of(runs.begin(), runs.end(), [&](Seg s) {
+          if (s.L != term.ioL || s.t != term.iot)
+            return false;
+          bool covered = contains(s, term.ioa);
+          if (!covered && s.L == 4) {
+            auto fitted = [&](Via c) {
+              if (c.k != 4 || c.form == ViaForm::standard || c.x != s.t || c.y != term.ioa)
+                return false;
+              int a = term.ioa - (c.form == ViaForm::leftM6 ? 12 : 34) * KS;
+              int b = term.ioa + (c.form == ViaForm::leftM6 ? 34 : 12) * KS;
+              return s.a - LI[4].pad <= a && s.b + LI[4].pad >= b;
+            };
+            covered = any_of(n.vias.begin(), n.vias.end(), fitted) ||
+                      any_of(n.leadCuts.begin(), n.leadCuts.end(), fitted);
+          }
+          return covered && s.b - s.a + 2 * LI[s.L].pad >= asap7::minLengthNm[s.L] * KS;
+        }))
+      return false;
+  return true;
+}
 bool connected(int id, const Tree &t) {
-  if (t.runs.empty() || t.pins.size() != NETS[id].terms.size())
+  if (t.runs.empty() || t.pins.size() != NETS[id].terms.size() || !supportsPrivateLandings(NETS[id], t.runs))
     return false;
   vector<int> parent(t.runs.size());
   iota(parent.begin(), parent.end(), 0);
@@ -74,9 +99,20 @@ bool connected(int id, const Tree &t) {
     } else {
       if (none_of(p.refineAccess.begin(), p.refineAccess.end(), [&](Cand b) { return same(a, b); }))
         return false;
+      if (a.via == 2) {
+        if (findRun(0, a.x, a.y) < 0)
+          return false;
+        continue;
+      }
       if (none_of(t.cuts.begin(), t.cuts.end(), [&](Via v) { return !v.k && v.x == a.x && v.y == a.y; }))
         return false;
     }
+  }
+  for (auto [u, extra] : NETS[id].additionalAccess) {
+    auto primary = t.pins[u];
+    int a = findRun(0, primary.x, primary.y), b = findRun(0, extra.x, extra.y);
+    if (a >= 0 && b >= 0)
+      parent[root(a)] = root(b);
   }
   // Stray metal also fails, even if the terminals belong to one component.
   for (int i = 1; i < int(parent.size()); ++i)

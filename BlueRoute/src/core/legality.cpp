@@ -37,31 +37,38 @@ bool legalize(const Patch &base, Patch &edits, bool closure) {
   if (edits.empty())
     return false;
   View v{base, edits};
+  bool covered = true;
   for (auto &[id, t] : edits) {
     if (id < 0 || id >= int(NETS.size()) || NETS[id].opens || (!closure && !movable(id)))
       return false;
-    for (auto c : t.cuts)
+    for (auto c : t.cuts) {
       if (c.k < 0 || c.k >= NL)
         return false;
+      if (c.k == 4 && c.form != ViaForm::standard)
+        covered = false;
+    }
     for (auto s : t.runs)
       if (s.L < 0 || s.L >= NL || !onTrack(s.L, s.t) || s.a > s.b)
         return false;
     canonical(t);
-    if (!cleanCuts(id, t, v))
+    if (!cleanCuts(id, t, v, true))
       return false;
   }
+  v.canonicalCandidates = covered;
   for (int pass = 0; pass < 8; ++pass) {
     bool changed = false;
     for (auto &[id, t] : edits) {
+      bool extended = false;
       for (auto &s : t.runs) {
         Seg before = s;
         if (!fitPolygon(id, s, v))
           return false;
-        changed |= key(s) != key(before);
+        extended |= key(s) != key(before);
       }
-      size_t count = t.runs.size();
-      t.runs = mergeRuns(move(t.runs));
-      changed |= t.runs.size() != count;
+      if (extended) {
+        t.runs = mergeRuns(move(t.runs));
+        changed = true;
+      }
     }
     if (!changed) {
       for (const auto &[id, t] : edits)

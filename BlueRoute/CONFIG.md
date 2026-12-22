@@ -15,11 +15,11 @@ make -j12
 | `--lef FILE` | Repeat for the ASAP7 1× technology and cell libraries. Supply every referenced master and the calibrated named vias. |
 | `--def FILE` | Placed, uncompressed DEF in 1,000 DBU/µm with a rectangular die at the origin and preferred tracks for M2–M7. |
 | `--out FILE` | Routed DEF. Its parent directory must exist. The binary replaces the destination atomically after both geometry audits. |
-| `--threads N` | OpenMP worker count, 1–16 inclusive. Defaults to 1. |
+| `--threads N` | OpenMP worker count, 1–128 inclusive. Defaults to 1. The output does not depend on it. |
 | `--seed S` | Unsigned 32-bit seed for refinement. Defaults to 701. |
 | `--help` | Print the command syntax. |
 
-Environment: `BRX_CHAINS` (default 3) sets the number of refinement chains (excursion walk + polish). More chains trade time for wire and vias; 3 reproduces the signed-off results.
+Refinement always runs six chains (excursion walk + polish); there is no setting for it.
 
 The binary opens the specified LEFs and DEF directly. The `[input]` line on stderr measures reading, validation, placement transforms, access enumeration and fixed-board initialization. Router wall time also includes pin-access reservation, routing, audits, refinement and DEF output. Standalone routing has no Python, OpenROAD, guide or JSON dependency.
 
@@ -33,9 +33,8 @@ BRX routes from placement. Any existing ROUTED, FIXED or COVER signal path produ
 
 ### Verification
 
-`make test` includes reader geometry and standalone CLI tests. `make test-rules` runs the external checker calibration. The benchmark harness `tools/run.sh` takes a lane-wide job slot, runs BRX and invokes the external checker with `DRC_TILES=4` and 16 checker threads. It records commands, hashes, wall time, move logs and checker JSON. Checking and timing sign-off are separate from the routing command.
+`make test` includes reader geometry and standalone CLI tests; `make test-rules` runs the rule calibration against OpenROAD. See [tests/README.md](tests/README.md). Checking and timing sign-off are separate from the routing command.
 
-For the acceptance run, use `tools/accept.sh INSTANCE NEW_TAG`. The first JSON is `runs/INSTANCE_TAG/check.json`. After a clean check the harness runs the original benchmark checker with `--signoff` on the same DEF and saves `signoff.json`. Success requires a clean report in each of 16 tiles and successful tt/ss/ff results with zero lost pins. Timing is evaluated with the benchmark RC extraction and STA settings.
 
 ## Work clock and objective
 
@@ -44,7 +43,7 @@ For the acceptance run, use `tools/accept.sh INSTANCE NEW_TAG`. The first JSON i
 | Descent objective | Centerline length in nm plus 80 nm per emitted via. Each move logs the two signed components separately. |
 | Eligible nets | Connected signal trees with 2–160 terminals. Clock, enable, NDR and direct M2 cell-pin trees are excluded from cost optimization. DRC closure can make a local edit on an affected tree. |
 | Construction completion | Four possible serial passes. With S design sinks and O open nets, the first per-net work allowance is max(5,000, 32S/O). Later passes allow 32S times the pass index. A search expansion or shove probe advances the deterministic counter. |
-| Refinement work | For N eligible nets and S eligible sinks, N rebuild starts and N contact-graph simplifications, followed by three chains. Each chain contains ceil(S/8) six-attempt excursions and N three-attempt polish visits. |
+| Refinement work | For N eligible nets and S eligible sinks, N rebuild starts and N contact-graph simplifications, followed by six chains. Each chain contains ceil(S/8) six-attempt excursions and N three-attempt polish visits. Large designs end with one extra polish pass. |
 | Worker population | 128 logical children per snapshot, except the last partial batch. OpenMP uses the requested physical thread count. |
 | Debt | During the first three excursion steps, allow at most clamp(starting net score / 32, 80, 480) nm-equivalent debt below the best prefix. The last three steps use descent. |
 | Polish | Every third first step rebuilds, the others transfer. Each then tries a slide and tightens the contact graph. |
@@ -84,6 +83,5 @@ Local constants limit enumeration costs. Rebuild and transfer test the nearest f
 
 The worker pitch is seven GCells. BRX reads the GCell pitch and the largest nondefault spacing from the placed DEF. The benchmark supplies a 570 nm GCell pitch when the DEF omits its grid. The worker halo is the greater of the checker’s 2,000 nm minimum and the largest nondefault spacing. These are checker geometry parameters.
 
-`tools/calibrate_pin_access.py` regenerates the M1 rule table by probing relative LEF rectangles, oriented pin accesses, both sides of a worker and each integer offset at which a VIA12 may be visible without its enclosing M1 strip. The table is keyed by geometry. The standard VIA definitions and input placement are preserved.
 
 Local closure examines a four-pitch neighborhood. A junction shift can visit eight tracks. A same-layer jog explores up to four tracks on each axis. A coupled shove moves a local blocker by up to four tracks. A two-cut bridge can slide eight tracks and move an incident trunk four tracks. When ordinary shoves fail, the local fitter can cross a synthetic clock reservation while checking all physical metal, cuts and the final extracted timing. An endpoint jog tests up to six tracks inward and a bridge up to eight tracks away on either adjacent layer. The order is deterministic. A pass with no accepted edit stops the search. Remaining witnesses stop DEF publication. Unresolved modeled witnesses are printed with net name, layer, track and along-track coordinate in nm. The benchmark decides acceptance.

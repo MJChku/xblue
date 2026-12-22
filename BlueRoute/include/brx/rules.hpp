@@ -4,5 +4,7 @@
 #include "brx/asap7/cut_spacing.hpp"
 #include "brx/asap7/enclosure.hpp"
 #include "brx/asap7/eol_keepout.hpp"
+#include "brx/asap7/fixed_spacing.hpp"
 #include "brx/asap7/minimum_area.hpp"
 #include "brx/asap7/minimum_width.hpp"
+#include "brx/asap7/parallel_overlap.hpp"

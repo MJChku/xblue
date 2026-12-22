@@ -39,20 +39,33 @@ inline int DIEX, DIEY;
 inline vector<int> TRK[NL], TIX[NL];
 inline bool onTrack(int L, int v) { return v >= 0 && v < (int)TIX[L].size() && TIX[L][v] >= 0; }
 inline int trackIdx(int L, int v) { return TIX[L][v]; }
-// first track >= v (past the last: last + mean pitch, like the uniform version)
+// First track index in each 256-DBU block. A block is smaller than a
+// calibrated ASAP7 pitch. Keep binary search for manually built grids.
+inline vector<int> firstTrackInBlock[NL];
+inline int lowerTrackIndex(int L, int v) {
+  const auto &tracks = TRK[L];
+  const auto &blocks = firstTrackInBlock[L];
+  if (blocks.empty())
+    return lower_bound(tracks.begin(), tracks.end(), v) - tracks.begin();
+  if (v < 0)
+    return 0;
+  size_t block = unsigned(v) >> 8;
+  if (block >= blocks.size())
+    return tracks.size();
+  int i = blocks[block];
+  return i < int(tracks.size()) && tracks[i] < v ? i + 1 : i;
+}
 inline int trackCeil(int L, int v) {
-  auto &T = TRK[L];
-  auto it = lower_bound(T.begin(), T.end(), v);
-  if (it == T.end())
-    return T.back() + LI[L].tp;
-  return *it;
+  const auto &tracks = TRK[L];
+  int i = lowerTrackIndex(L, v);
+  return i == int(tracks.size()) ? tracks.back() + LI[L].tp : tracks[i];
 }
 inline int trackFloor(int L, int v) {
-  auto &T = TRK[L];
-  auto it = upper_bound(T.begin(), T.end(), v);
-  if (it == T.begin())
-    return T.front() - LI[L].tp;
-  return *(it - 1);
+  const auto &tracks = TRK[L];
+  int i = lowerTrackIndex(L, v);
+  if (i < int(tracks.size()) && tracks[i] == v)
+    return v;
+  return i ? tracks[i - 1] : tracks.front() - LI[L].tp;
 }
 // the track d steps away from track t (t must be a track); INT_MIN/2 if outside
 inline int trackStep(int L, int t, int d) {

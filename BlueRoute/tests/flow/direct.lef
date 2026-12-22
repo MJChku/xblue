@@ -1,0 +1,14 @@
+VERSION 5.8 ;
+MACRO direct
+  CLASS CORE ;
+  SIZE 0.108 BY 0.270 ;
+  PIN P
+    DIRECTION INOUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER M2 ;
+      RECT 0.050 0.036 0.074 0.054 ;
+    END
+  END P
+END direct
+END LIBRARY

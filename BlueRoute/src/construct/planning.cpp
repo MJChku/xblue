@@ -209,6 +209,24 @@ void globalPlan() {
       }
     }
   }
+  // Coarse edges whose planned demand exceeds capacity can use the
+  // upper stack immediately. Delaying all such branches until completion
+  // can surround a reserved M3 landing before its sink is attached.
+  for (int id : order) {
+    bool overflow = false;
+    for (auto h : GH[id])
+      for (int x = h.a; x < h.b && !overflow; ++x) {
+        size_t i = size_t(h.f) * NX + x;
+        overflow = dH[i] > cH[i];
+      }
+    for (auto v : GV[id])
+      for (int y = v.a; y < v.b && !overflow; ++y) {
+        size_t i = size_t(y) * NX + v.f;
+        overflow = dV[i] > cV[i];
+      }
+    if (overflow)
+      NETS[id].routingTop = MAXL;
+  }
   long long ovH = 0, ovV = 0;
   for (size_t i = 0; i < dH.size(); i++) {
     ovH += dH[i] > cH[i];

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/constructor.hpp"
+#include "brx/physical.hpp"
 
 void Router::commitPath(Net &N, int netId, const Req &r, const vector<int> &plan, const int *t) {
   int k = (int)plan.size() - 1;
@@ -25,8 +26,9 @@ void Router::commitPath(Net &N, int netId, const Req &r, const vector<int> &plan
 
 void Router::addVia(Net &N, int netId, int kk, int x, int y) {
   int c = CUT[kk].check(x, y, netId);
-  if (c == 1)
+  if (c == 1) {
     return;
+  }
 
   CUT[kk].add(x, y, netId);
   N.vias.push_back({kk, x, y});
@@ -36,14 +38,15 @@ void Router::commitTerms(Net &N, int netId, Term &T, const Tgt &g) {
   lastTgt = g;
   if (T.ioL < 0) {
     T.chosen = g.cand;
-    addVia(N, netId, 0, T.acc[g.cand].x, T.acc[g.cand].y);
+    if (T.acc[g.cand].via == 0)
+      addVia(N, netId, 0, T.acc[g.cand].x, T.acc[g.cand].y);
   } else
     T.chosen = 0;
   if (g.kind == 0) {
     Term &V = N.terms[g.idx];
     if (V.chosen < 0) {
       V.chosen = g.tc;
-      if (V.ioL < 0)
+      if (V.ioL < 0 && V.acc[g.tc].via == 0)
         addVia(N, netId, 0, V.acc[g.tc].x, V.acc[g.tc].y);
     }
   }
@@ -92,8 +95,25 @@ void Router::releaseNet(int netId) {
       }
     }
   }
+  optional<bool> macrosConnected;
   for (auto &T : N.terms) {
     if (T.chosen >= 0 && !T.resv.empty()) {
+      if (T.macroExit[0] >= 0) {
+        if (!macrosConnected)
+          macrosConnected = !N.opens && terminalsJoined(netId,N);
+        if (!*macrosConnected)
+          continue;
+        auto [k,x,y] = T.macroExit;
+        CUT[k].del(x,y,netId,true);
+        T.macroExit[0] = -1;
+      }
+      if (T.escapeColumn >= 0) {
+        auto a = T.acc.front();
+        CUT[1].del(a.x, T.escapeColumn, netId, true);
+        if (!a.via)
+          CUT[0].del(a.x, a.y, netId, true);
+        T.escapeColumn = -1;
+      }
       for (auto &q : T.resv)
         OCC[q[0]].del(q[1], q[2], q[3], netId);
       T.resv.clear();

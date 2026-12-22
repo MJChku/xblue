@@ -14,13 +14,44 @@ struct Step {
   int move;
   Cost saved;
 };
+// Axis-aligned footprint in internal coordinates.
+struct Box {
+  int x0 = INT_MAX, y0 = INT_MAX, x1 = INT_MIN, y1 = INT_MIN;
+  void add(int x, int y) {
+    x0 = min(x0, x);
+    y0 = min(y0, y);
+    x1 = max(x1, x);
+    y1 = max(y1, y);
+  }
+  void add(const Box &b) {
+    x0 = min(x0, b.x0);
+    y0 = min(y0, b.y0);
+    x1 = max(x1, b.x1);
+    y1 = max(y1, b.y1);
+  }
+  bool empty() const { return x0 > x1; }
+  bool meets(const Box &b) const { return !empty() && !b.empty() && x0 <= b.x1 && b.x0 <= x1 && y0 <= b.y1 && b.y0 <= y1; }
+};
 struct Child {
   Patch best;
   vector<Step> steps;
   array<int, countMoves> visits{};
+  // Speculative crossover legalization against the batch snapshot. Valid when
+  // no earlier sibling of the batch published inside the read footprint.
+  Patch legal;
+  bool legalOk = false;
+  Box reads, writes;
 };
 enum class Phase { buildTrees, straighten, walk, polish };
 unsigned mix(unsigned);
 Child explore(int, unsigned, Phase, int);
-bool crossChild(Child &, array<Stat, countMoves> &, vector<unsigned> &, unsigned);
+void speculate(Child &);
+Box treeBox(const Tree &);
+struct CrossTimes {
+  double settle = 0, publish = 0;
+  long fallbacks = 0, levels = 0;
+};
+extern CrossTimes crossTimes;
+bool settle(Child &, bool fresh);
+void commit(const Child &, array<Stat, countMoves> &, vector<unsigned> &, unsigned);
 } // namespace brx

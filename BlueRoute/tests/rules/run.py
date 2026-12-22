@@ -4,7 +4,7 @@ import json, os, sys
 from pathlib import Path
 os.environ['PROBE_TILE']='23940'
 root=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(root.parents[1]/'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import probe
 import short_side, enclosure
 import corners,cut_spacing,end_to_end,eol_keepout,metal_spacing,minimum_area,minimum_width

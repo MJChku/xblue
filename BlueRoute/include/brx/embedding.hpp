@@ -32,8 +32,27 @@ struct Searcher {
   };
   vector<C> cbuf[16];
 
+  // Cache read-only board queries across the forward and reverse plans
+  // for one attempted connection. Pending path cuts are checked separately.
+  static uint64_t newQuery() {
+    static thread_local uint64_t next = 0;
+    return ++next;
+  }
+  uint64_t query = 0;
+  static unsigned cacheSlot(int l, int x, int y) {
+    return (x * 2654435761u + y * 2246822519u + l * 3266489917u) >> 23;
+  }
   bool cutOk(int kk, int x, int y) const {
-    if (CUT[kk].check(x, y, R->net) < 0)
+    struct Entry {
+      uint64_t query;
+      int k, x, y;
+      bool free;
+    };
+    static thread_local Entry entries[512];
+    auto &e = entries[cacheSlot(kk, x, y)];
+    if (e.query != query || e.k != kk || e.x != x || e.y != y)
+      e = {query, kk, x, y, CUT[kk].check(x, y, R->net) >= 0};
+    if (!e.free)
       return false;
     const CutGrid &g = CUT[kk];
     for (int i = 0; i < npv; i++)
@@ -60,7 +79,30 @@ struct Searcher {
       wlo = A;
     if (whi < A)
       whi = A;
-    return OCC[L].reach(v, A, LI[L].pad, R->net, wlo, whi, rl, rh);
+    struct Entry {
+      uint64_t query;
+      int layer, track, start, low, high, rl, rh;
+      bool free;
+    };
+    static thread_local Entry entries[512];
+    auto &e = entries[cacheSlot(L, v, A)];
+    if (e.query == query && e.layer == L && e.track == v && e.start == A) {
+      // A blocked start is independent of the request window. A reach
+      // stopped by metal also answers subsequent wider windows on that side.
+      if (!e.free) {
+        rl = wlo;
+        rh = whi;
+        return false;
+      }
+      if ((e.rl > e.low || wlo >= e.low) && (e.rh < e.high || whi <= e.high)) {
+        rl = max(wlo, e.rl);
+        rh = min(whi, e.rh);
+        return true;
+      }
+    }
+    bool free = OCC[L].reach(v, A, LI[L].pad, R->net, wlo, whi, rl, rh);
+    e = {query, L, v, A, wlo, whi, rl, rh, free};
+    return free;
   }
   // final along coordinate of segment j (towards the target)
   inline int endAlong(int j) const {
@@ -114,6 +156,65 @@ struct Searcher {
     int up = p0, dn = trackStep(Lj, p0, -1);
     int E = endAlong(j);
     int nlook = 0, lim = cap + 8;
+    auto lowerScore = [&](int val) {
+      long long outside = max({lo - val, val - hi, 0});
+      return outside * 4 + llabs(val - pref);
+    };
+    auto evaluate = [&](int val, C &result) {
+      int x, y;
+      viaPt(Lp, t[j - 1], val, x, y);
+      int kk = max(Lp, Lj);
+      if (!cutOk(kk, x, y))
+        return false;
+      int rl, rh;
+      if (!segReach(Lj, val, t[j - 1], E, rl, rh))
+        return false;
+      long long shortfall = max({rl - E, E - rh, 0});
+      if (j == k) {
+        if (shortfall)
+          return false;
+        if (R->kind == 1) {
+          int x2, y2;
+          viaPt(Lj, val, R->tt, x2, y2);
+          pv[npv++] = {kk, x, y};
+          bool ok = cutOk(max(Lj, R->Lt), x2, y2);
+          --npv;
+          if (!ok)
+            return false;
+        }
+      }
+      result = {lowerScore(val) + shortfall * 2, val, rl, rh};
+      return true;
+    };
+    auto descend = [&](C c) {
+      t[j] = c.v;
+      if (j == k)
+        return true;
+      int x, y;
+      viaPt(Lp, t[j - 1], c.v, x, y);
+      pv[npv++] = {max(Lp, Lj), x, y};
+      if (dfs(j + 1, c.rl, c.rh))
+        return true;
+      --npv;
+      return false;
+    };
+    // The score before adding the nonnegative shortfall is convex. If
+    // its unique best grid point reaches E, it must be first in the full
+    // sorted list. Try that branch before scanning all alternative tracks.
+    int ideal = clamp(clamp(pref, lo, hi), a, b);
+    int left = clamp(trackFloor(Lj, ideal), a, b), right = clamp(trackCeil(Lj, ideal), a, b);
+    int first = lowerScore(left) <= lowerScore(right) ? left : right;
+    bool checked = (left == right || lowerScore(left) != lowerScore(right)) &&
+                   abs(trackIdx(Lj, first) - trackIdx(Lj, p0)) < lim / 2;
+    C initial{};
+    bool feasible = checked && evaluate(first, initial);
+    bool tried = feasible && initial.score == lowerScore(first);
+    if (tried) {
+      if (descend(initial))
+        return true;
+      if (nodes > budget)
+        return false;
+    }
     while ((up <= b || dn >= a) && nlook < lim) {
       for (int side = 0; side < 2; side++) {
         int val;
@@ -131,31 +232,14 @@ struct Searcher {
           dn = trackStep(Lj, dn, -1);
         }
         nlook++;
-        long long out = val < lo ? lo - val : (val > hi ? val - hi : 0);
-        int x, y;
-        viaPt(Lp, t[j - 1], val, x, y);
-        int kk = max(Lp, Lj);
-        if (!cutOk(kk, x, y))
-          continue;
-        int rl, rh;
-        if (!segReach(Lj, val, t[j - 1], E, rl, rh))
-          continue;
-        long long sf = E < rl ? rl - E : (E > rh ? E - rh : 0);
-        if (j == k) {
-          if (sf)
-            continue;
-          if (R->kind == 1) {
-            int x2, y2;
-            viaPt(Lj, val, R->tt, x2, y2);
-            int k2 = max(Lj, R->Lt);
-            pv[npv++] = {kk, x, y};
-            bool ok = cutOk(k2, x2, y2);
-            npv--;
-            if (!ok)
-              continue;
-          }
+        if (checked && val == first) {
+          if (feasible)
+            cb.push_back(initial);
+        } else {
+          C candidate;
+          if (evaluate(val, candidate))
+            cb.push_back(candidate);
         }
-        cb.push_back({out * 4 + llabs(val - pref) + sf * 2, val, rl, rh});
       }
     }
     if (cb.empty())
@@ -163,23 +247,18 @@ struct Searcher {
     sort(cb.begin(), cb.end(), [](const C &p, const C &q) { return p.score < q.score; });
     if ((int)cb.size() > cap)
       cb.resize(cap);
-    for (size_t ci = 0; ci < cb.size(); ci++) {
-      C c = cbuf[j][ci];
-      t[j] = c.v;
-      if (j == k)
+    for (auto c : cb) {
+      if (tried && c.v == first)
+        continue;
+      if (descend(c))
         return true;
-      int x, y;
-      viaPt(Lp, t[j - 1], c.v, x, y);
-      pv[npv++] = {max(Lp, Lj), x, y};
-      if (dfs(j + 1, c.rl, c.rh))
-        return true;
-      npv--;
       if (nodes > budget)
         return false;
     }
     return false;
   }
-  bool run(const Req &r, const vector<int> &plan, long long bud) {
+  bool run(const Req &r, const vector<int> &plan, long long bud, uint64_t readQuery = 0) {
+    query = readQuery ? readQuery : newQuery();
     R = &r;
     P = &plan;
     k = (int)plan.size() - 1;
@@ -210,4 +289,4 @@ struct Searcher {
   }
 };
 
-void genPlans(int, int, int, long long, vector<vector<int>> &);
+const vector<vector<int>> &layerPlans(int from, int kind, int to, long long distance);

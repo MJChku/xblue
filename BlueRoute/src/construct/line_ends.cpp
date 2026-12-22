@@ -64,61 +64,67 @@ void fixMinArea() {
 }
 
 // R2 at commit: facing line ends on one-pitch neighbour tracks with 0 <= d < C are fixed by
-// extending one of the two polygons just past the other's end (overlap, PRL > 0, is legal).
+// extending one polygon to the minimum positive overlap allowed on that layer.
 // Polygons are built like defRoute (segments + via pads, gaps < S filled); fixed shapes come from OCC.
 struct Poly {
   int lo, hi, net;
 };
-static void buildPolys(int L, vector<vector<Poly>> &P) {
-  P.assign(TRK[L].size(), {});
-  for (size_t i = 0; i < NETS.size(); i++) {
-    const Net &N = NETS[i];
-    map<int, vector<pair<int, int>>> byT;
-    for (const Seg &sg : N.segs)
-      if (sg.L == L)
-        byT[sg.t].push_back({sg.a - LI[L].pad, sg.b + LI[L].pad});
-    for (const Via &v : N.vias)
-      if (v.k - 1 == L || v.k == L) {
-        int t = LI[L].vert ? v.x : v.y, a = LI[L].vert ? v.y : v.x;
-        byT[t].push_back({a - LI[L].pad, a + LI[L].pad});
-      }
-    for (auto &kv : byT) {
-      if (!onTrack(L, kv.first))
-        continue;
-      auto &v = kv.second;
-      sort(v.begin(), v.end());
-      int ti = trackIdx(L, kv.first);
-      size_t k = 0;
-      while (k < v.size()) {
-        int lo = v[k].first, hi = v[k].second;
-        size_t j = k + 1;
-        while (j < v.size() && v[j].first < hi + LI[L].S) {
-          hi = max(hi, v[j].second);
-          j++;
-        }
-        k = j;
-        P[ti].push_back({lo, hi, (int)i});
-      }
-    }
+using TrackPolys = vector<vector<Poly>>;
+static void mergeTrack(int L, int ti, vector<Poly> &polys) {
+  // Start with signal spans only. Sorting by net first recreates the
+  // original per-net merge order before the final along-track sort.
+  polys.erase(remove_if(polys.begin(), polys.end(), [](Poly p) { return p.net < 0; }), polys.end());
+  sort(polys.begin(), polys.end(), [](Poly a, Poly b) {
+    return tie(a.net, a.lo, a.hi) < tie(b.net, b.lo, b.hi);
+  });
+  size_t count = 0;
+  for (auto p : polys) {
+    if (count && polys[count - 1].net == p.net && p.lo < polys[count - 1].hi + LI[L].S)
+      polys[count - 1].hi = max(polys[count - 1].hi, p.hi);
+    else
+      polys[count++] = p;
   }
-  // fixed shapes (cell OBS, pins of no net) stay as they are
-  for (size_t ti = 0; ti < P.size(); ti++) {
-    for (int b = 0; b < OCC[L].nb; b++)
-      for (const Iv &iv : OCC[L].bin((int)ti, b))
-        if (iv.net < 0 && (b == 0 || OCC[L].bi(iv.lo) == b))
-          P[ti].push_back({iv.lo, iv.hi, iv.net});
-    sort(P[ti].begin(), P[ti].end(), [](const Poly &a, const Poly &b) { return a.lo < b.lo; });
-  }
+  polys.resize(count);
+  for (int b = 0; b < OCC[L].nb; ++b)
+    for (auto iv : OCC[L].bin(ti, b))
+      if (iv.physical && iv.net < 0 && (b == 0 || OCC[L].bi(iv.lo) == b))
+        polys.push_back({iv.lo, iv.hi, iv.net});
+  sort(polys.begin(), polys.end(), [](Poly a, Poly b) { return a.lo < b.lo; });
 }
 void fixR2() {
   long long nViol = 0, nFix = 0;
   bool save = r2on;
   r2on = true;
+  // Bucket the layout once. Spacing and occupancy depend only on the
+  // current layer, so each layer can process its two rounds independently.
+  array<TrackPolys, NL> layers;
+  array<vector<pair<int, Seg>>, NL> edits;
+  for (int l = 0; l <= MAXL; ++l)
+    layers[l].resize(TRK[l].size());
+  for (int id = 0; id < int(NETS.size()); ++id) {
+    auto add = [&](int l, int t, int lo, int hi) {
+      if (l <= MAXL && onTrack(l, t))
+        layers[l][trackIdx(l, t)].push_back({lo - LI[l].pad, hi + LI[l].pad, id});
+    };
+    for (auto s : NETS[id].segs)
+      add(s.L, s.t, s.a, s.b);
+    for (auto v : NETS[id].vias)
+      for (int l : {v.k - 1, v.k})
+        if (l >= 0) {
+          int a = LI[l].vert ? v.y : v.x;
+          add(l, LI[l].vert ? v.x : v.y, a, a);
+        }
+  }
+#pragma omp parallel for schedule(dynamic, 1) reduction(+:nViol,nFix) if(NETS.size() >= 256)
   for (int L = 0; L <= MAXL; L++) {
+    auto &P = layers[L];
+    vector<char> dirty(P.size(), true);
     int C = L < 2 ? R2C : 2 * R2C, Pd = LI[L].pad;
     for (int round = 0; round < 2; round++) {
-      vector<vector<Poly>> P;
-      buildPolys(L, P);
+      for (int ti = 0; ti < int(P.size()); ++ti)
+        if (dirty[ti])
+          mergeTrack(L, ti, P[ti]);
+      auto firstEdit = edits[L].size();
       for (int ti = 0; ti + 1 < (int)P.size(); ti++) {
         if (abs(TRK[L][ti + 1] - TRK[L][ti]) > R2ADJ * LI[L].tp / 100)
           continue;
@@ -136,14 +142,15 @@ void fixR2() {
               if (round == 0)
                 nViol++;
               bool done = false;
-              // extend a's end past b's start, or b's start back before a's end
-              if (a.net >= 0 && OCC[L].isFree(tA, a.lo, b.lo + 8, a.net)) {
-                OCC[L].add(tA, a.hi - 2 * Pd, b.lo + 8, a.net);
-                NETS[a.net].segs.push_back({L, tA, a.hi - Pd, b.lo + 8 - Pd});
+              // M4/M5 adjacent tracks need 44 nm of parallel overlap.
+              int overlap = max(KS, asap7::minimumOverlap(L));
+              if (a.net >= 0 && OCC[L].isFree(tA, a.lo, b.lo + overlap, a.net)) {
+                OCC[L].add(tA, a.hi - 2 * Pd, b.lo + overlap, a.net);
+                edits[L].emplace_back(a.net, Seg{L, tA, a.hi - Pd, b.lo + overlap - Pd});
                 done = true;
-              } else if (b.net >= 0 && OCC[L].isFree(tB, a.hi - 8, b.hi, b.net)) {
-                OCC[L].add(tB, a.hi - 8, b.lo + 2 * Pd, b.net);
-                NETS[b.net].segs.push_back({L, tB, a.hi - 8 + Pd, b.lo + Pd});
+              } else if (b.net >= 0 && OCC[L].isFree(tB, a.hi - overlap, b.hi, b.net)) {
+                OCC[L].add(tB, a.hi - overlap, b.lo + 2 * Pd, b.net);
+                edits[L].emplace_back(b.net, Seg{L, tB, a.hi - overlap + Pd, b.lo + Pd});
                 done = true;
               }
               if (done)
@@ -153,8 +160,20 @@ void fixR2() {
           }
         }
       }
+      if (!round) {
+        fill(dirty.begin(), dirty.end(), false);
+        for (size_t i = firstEdit; i < edits[L].size(); ++i) {
+          auto [id, seg] = edits[L][i];
+          int ti = trackIdx(L, seg.t);
+          P[ti].push_back({seg.a - Pd, seg.b + Pd, id});
+          dirty[ti] = true;
+        }
+      }
     }
   }
+  for (const auto &layer : edits)
+    for (auto [id, seg] : layer)
+      NETS[id].segs.push_back(seg);
   r2on = save;
   fprintf(stderr, "[r2fix] facing line ends %lld, fixed %lld\n", nViol, nFix);
 }

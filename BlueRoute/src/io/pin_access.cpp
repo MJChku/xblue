@@ -30,17 +30,21 @@ bool covers(const vector<Shape> &shapes, int x, int y) {
   return true;
 }
 } // namespace
-vector<Cand> accessPoints(const vector<Shape> &shapes, int row) {
+vector<Cand> accessPoints(const vector<Shape> &shapes) {
   vector<Cand> acc;
   auto columns = [&](int lo, int hi, auto fn) {
-    auto it = lower_bound(TRK[1].begin(), TRK[1].end(), lo * KS);
+    auto it = TRK[1].begin() + lowerTrackIndex(1, lo * KS);
     for (; it != TRK[1].end() && *it <= hi * KS; ++it)
       fn(*it / KS);
   };
-  for (int offset : {45, 81, 117, 153, 189, 225}) {
-    int y = row + offset;
-    if (!onTrack(0, y * KS))
-      continue;
+  set<int> rows;
+  for (const auto &s : shapes)
+    if (s.layer == "M1") {
+      int lo = (s.y1 - 11) * KS, hi = (s.y2 + 11) * KS;
+      for (auto t = TRK[0].begin() + lowerTrackIndex(0, lo); t != TRK[0].end() && *t <= hi; ++t)
+        rows.insert(*t / KS);
+    }
+  for (int y : rows) {
     set<int> xs;
     for (auto &s : shapes)
       if (s.layer == "M1" && s.x2 - s.x1 >= 18 && s.y1 <= y + 11 && s.y2 >= y - 11) {
@@ -52,10 +56,16 @@ vector<Cand> accessPoints(const vector<Shape> &shapes, int row) {
         acc.push_back({y * KS, x * KS, 0});
   }
   for (auto &s : shapes)
-    if (s.layer == "M2" && s.y2 - s.y1 >= 18) {
-      int y = (s.y1 + s.y2) / 2;
-      if (onTrack(0, y * KS))
-        columns(s.x1 + 14, s.x2 - 14, [&](int x) { acc.push_back({y * KS, x * KS, 2}); });
+    if (s.layer == "M2" && s.y2 - s.y1 == 18) {
+      for (int track = trackCeil(0, (s.y1 + 9) * KS); onTrack(0, track) && track <= (s.y2 - 9) * KS;
+           track = trackStep(0, track, 1)) {
+        size_t before = acc.size();
+        columns(s.x1 + 14, s.x2 - 14, [&](int x) { acc.push_back({track, x * KS, 2}); });
+        // A native M2 pin can enter its escape stub at an off-column
+        // point. Only the subsequent M2/M3 cut must be on an M3 column.
+        if (acc.size() == before)
+          acc.push_back({track, (s.x1 + (s.x2 - s.x1) / 2) * KS, 2});
+      }
     }
   return acc;
 }

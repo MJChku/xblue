@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/moves.hpp"
 #include "brx/rules.hpp"
+#include "brx/window_rules.hpp"
 #include <cassert>
 
 // A two-pin M2 run in an otherwise blank neighborhood. Units are eighths of nm.
@@ -102,5 +103,17 @@ int main() {
   candidate[0] = first;
   candidate[0].cuts.push_back({0, tr, 135 * nm});
   assert(!legalize({}, candidate));
+  // A fixed PG spacing envelope on a neighboring track excludes metal on
+  // that track but has no physical end to which a diagonal corner can face.
+  int adjacent = TRK[0][8], witnessTrack = TRK[0][9];
+  OCC[0].add(adjacent, 400 * nm, 500 * nm, -2, false);
+  assert(!OCC[0].isFree(adjacent, 493 * nm, 530 * nm, 0));
+  Tree tip;
+  tip.runs.push_back({0, witnessTrack, 509 * nm + LI[0].pad, 600 * nm - LI[0].pad});
+  View exposed{none, none};
+  assert(physicalErrors(0, tip, exposed).empty());
+  OCC[0].del(adjacent, 400 * nm, 500 * nm, -2);
+  OCC[0].add(adjacent, 400 * nm, 500 * nm, -2, true);
+  assert(!physicalErrors(0, tip, exposed).empty());
   cout << "ASAP7 rule, topology, and transaction checks passed\n";
 }

@@ -1,0 +1,17 @@
+VERSION 5.8 ;
+DESIGN origin ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 6000 6000 ) ;
+COMPONENTS 8 ;
+- p0 origin_test + FIXED ( 1080 1080 ) N ;
+- p1 origin_test + FIXED ( 1080 1080 ) S ;
+- p2 origin_test + FIXED ( 1080 1080 ) FS ;
+- p3 origin_test + FIXED ( 1080 1080 ) FN ;
+- p4 origin_test + FIXED ( 1080 1080 ) E ;
+- p5 origin_test + FIXED ( 1080 1080 ) W ;
+- p6 origin_test + FIXED ( 1080 1080 ) FE ;
+- p7 origin_test + FIXED ( 1080 1080 ) FW ;
+END COMPONENTS
+NETS 0 ;
+END NETS
+END DESIGN

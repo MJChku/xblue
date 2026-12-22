@@ -45,21 +45,29 @@ void complete(const vector<int> &order) {
   for (int pass = 0; pass < 4; ++pass) {
     int remaining = count_if(NETS.begin(), NETS.end(), [](const Net &net) { return net.opens > 0; });
     if (!remaining)
-      return;
+      break;
+    cerr << "[completion] pass " << pass << " open nets " << remaining << "\n";
     if (pass)
       dropHalos();
     critShoveOK = pass >= 1;
     for (int id : order)
       if (NETS[id].opens) {
         gWork = 0;
-        gWorkCap = pass ? budget * pass : max(5000LL, budget / remaining);
+        gWorkCap = max(5000LL, budget / remaining) * max(1, pass);
         gClk = NETS[id].crit;
+        // A failed twig may require spare upper-layer capacity. Only retain
+        // a wider routing stack for nets that actually use it.
+        int preferred = NETS[id].routingTop;
+        NETS[id].routingTop = MAXL;
         router.routeNet(id, true);
+        NETS[id].routingTop = preferred;
+        for (auto s : NETS[id].segs)
+          NETS[id].routingTop = max(NETS[id].routingTop, s.L);
         gClk = false;
         gWorkCap = 0;
+        if (!pass && NETS[id].opens)
+          joinComponents(id, false);
       }
   }
-  for (const auto &net : NETS)
-    if (net.opens)
-      throw runtime_error("construction left an open on " + net.name);
+  completeGeometry(order);
 }

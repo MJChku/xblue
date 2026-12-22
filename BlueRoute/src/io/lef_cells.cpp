@@ -56,6 +56,7 @@ Pin readPin(Reader &r) {
 void readMacro(Reader &r, Library &lib) {
   string name = r.take();
   Master m;
+  Point origin;
   std::set<string> names;
   while (!r.accept("END")) {
     string key = r.take();
@@ -72,16 +73,32 @@ void readMacro(Reader &r, Library &lib) {
       m.height = r.nm();
       r.expect(";");
     } else if (key == "ORIGIN") {
-      int x = r.nm(), y = r.nm();
-      if (x || y)
-        r.error("unsupported nonzero MACRO ORIGIN");
+      origin = {r.nm(), r.nm()};
       r.expect(";");
-    } else if (key == "CLASS" || key == "SYMMETRY" || key == "FOREIGN" || key == "SITE" || key == "PROPERTY")
+    } else if (key == "CLASS") {
+      m.block = r.take() == "BLOCK";
+      r.statement();
+    } else if (key == "SYMMETRY" || key == "FOREIGN" || key == "SITE" || key == "PROPERTY")
       r.statement();
     else
       r.error("unsupported MACRO attribute " + key);
   }
   r.expect(name);
+  // DEF places the transformed lower-left corner of SIZE. Normalize LEF
+  // coordinates to that box before applying any instance orientation.
+  if (origin.x || origin.y) {
+    auto translate = [&](vector<Shape> &shapes) {
+      for (auto &s : shapes) {
+        s.x1 += origin.x;
+        s.x2 += origin.x;
+        s.y1 += origin.y;
+        s.y2 += origin.y;
+      }
+    };
+    for (auto &p : m.pins)
+      translate(p.shapes);
+    translate(m.obs);
+  }
   if (m.width <= 0 || m.height <= 0 || !lib.masters.emplace(name, std::move(m)).second)
     r.error("invalid or duplicate master " + name);
 }

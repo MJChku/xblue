@@ -1,0 +1,35 @@
+VERSION 5.8 ;
+MACRO recessed
+  CLASS BLOCK ;
+  SIZE 2.400 BY 2.400 ;
+  SYMMETRY X Y R90 ;
+  PIN out
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER M4 ;
+      RECT 2.376 1.104 2.400 1.128 ;
+    END
+  END out
+  PIN VSS
+    DIRECTION INOUT ;
+    USE GROUND ;
+    PORT
+      LAYER M4 ;
+      RECT 0.048 1.152 2.352 1.248 ;
+    END
+  END VSS
+  PIN adjacent
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER M4 ;
+      RECT 2.376 1.056 2.400 1.080 ;
+    END
+  END adjacent
+  OBS
+    LAYER M4 ;
+      RECT 0 0 2.400 2.400 ;
+  END
+END recessed
+END LIBRARY

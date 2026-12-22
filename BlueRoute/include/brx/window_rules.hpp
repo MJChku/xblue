@@ -13,13 +13,15 @@ struct Witness {
   auto key() const { return tie(layer, track, along, neighbor); }
   bool operator<(const Witness &other) const { return key() < other.key(); }
 };
-void configureWindows(int pitchNm,int maxSpacingNm);
-int boundarySide(int crossNm, int wireHalfNm, int viaHalfNm);
+void configureWindows(std::array<int, 2> pitches, std::array<int, 2> origins, int maxSpacingNm);
+int boundarySide(int crossNm, int wireHalfNm, int viaHalfNm, bool yAxis = false);
 vector<Exposed> exposedLandings(int id, const Tree &);
 set<Witness> windowErrors(int id, const Tree &, const View &);
+set<Witness> addedWindowErrors(int id, const Tree &, const View &);
 vector<Exposed> facingPads(int l, int track, int owner, const View &);
 set<Witness> physicalErrors(int id, const Tree &, const View &);
 bool windowClean(const Patch &, const View &);
+void addExposed(int id, Exposed);
 void indexExposed(int id, const Tree &, bool add);
 bool pinViewSafe(int id, int term, Cand candidate);
 bool fitExtension(int id, int run, Patch &edit);
@@ -28,9 +30,25 @@ bool trimContacts(int id, Tree &, int run);
 bool jogEnd(int id, Tree &, int run, int cut, int newAlong, int hookLayer, int hookTrack);
 bool jogWitness(int id, Witness);
 bool shoveEnds(int id, Witness);
+bool moveFacingEnd(int id, Witness);
 bool translateTrunk(int id, Tree &, int run, int track);
 bool moveBridge(int id, Witness);
 bool shoveForClearance(int id, Witness, bool respectReservations = true);
 bool jogCut(Tree &, int cut, int layer, int crossStep, int backStep);
+void moveInteriorV5s(int owner);
+void lowerV5Branches();
+void fitV5Ends();
+vector<Via> blockedLandings(int id, const Tree &, const Patch &neighbors = {});
+bool clearV5Corner(int id, Via v, size_t limit);
+void shiftBlockedLandings(int id, vector<Via> blocked);
+bool splitV5(int id, Via, size_t remaining);
+bool bypassV5(int id, Via, size_t remaining);
+bool packEndWindow(int id, Witness);
+bool reconnectPair(int id, Witness);
+bool reconnectEnd(int id, Witness);
+bool reconnectPinAtEnd(int id, Witness);
+bool shoveContact(int id, Witness);
+bool reconnectV5(int id, Via contact, size_t previous);
 void closeWindows();
+void describeWitness(int id, Witness, const View &);
 } // namespace brx

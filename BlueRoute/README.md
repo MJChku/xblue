@@ -20,13 +20,13 @@ Chisel BOOM `BoomCore` on ASAP7: 263,936 standard cells (25,228 flops), 269,697 
 
 | Router | Threads | Routing wall | DRC markers | Opens | Shorts | Wirelength (µm) | Vias |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| OpenROAD (global + detailed route) | 8 | 4,037 s | 1,566 | 0 | 0 | 1,366,393 | 2,636,143 |
-| **blue-route** | 16 | **165 s** | **1** | 0 | 0 | 1,373,911 | **2,129,481** |
+| OpenROAD (global + detailed route) | 16 | 1,566 s | 1,187 | 0 | 0 | 1,365,247 | 2,554,288 |
+| **blue-route** | 16 | **78 s** | **0** | 0 | 0 | **1,363,358** | **2,094,509** |
 
 - **DRC markers** are counted by OpenROAD's `drt::check_drc` over the whole die (tiled, deduplicated). OpenROAD's detailed router reports 0 internally on this run.
-- The OpenROAD time is global routing with timing repair (1,023 s) plus detailed routing (3,014 s).
-- blue-route's one remaining marker is an M5 corner-spacing case its rule model does not yet cover; the fix is in progress.
-- These results were measured with the current development version; the code update in this directory follows.
+- The OpenROAD time is global routing (164 s) plus detailed routing (1,402 s), stock ORFS ASAP7 settings. Timing repair after global routing is not counted; the shared input already includes it.
+- Peak memory: OpenROAD 35 GB, blue-route 3.0 GB.
+- Each router was timed on an otherwise idle Linux server. blue-route's output is identical at any thread count.
 
 ## Requirements
 
@@ -53,20 +53,14 @@ ASAP7_LEF_DIR=/path/to/asap7/lef make test        # unit tests, plus native-read
       --def placed.def --out routed.def --threads 16 --seed 701
 ```
 
-- `--threads` is 1 to 16, and defaults to 1.
+- `--threads` is 1 to 128, and defaults to 1. The output is the same for any thread count.
 - `--seed` defaults to 701.
 - The input is a placed DEF with no signal routing. A net that already has signal routing stops the run with an error naming that net, and nothing is written.
 - The reader keeps fixed power routing, special vias, blockages, IO ports and nondefault rules.
 - The output keeps everything in the input DEF, and adds the routing of every signal net.
-- A run prints the input-read time separately; it is about 1–2.5 s on the designs above.
+- A run prints the input-read time separately; it is about 6 s for `BoomCore`.
 
-### Options (environment)
-
-| Variable | Default | Effect |
-|---|---|---|
-| `BRX_CHAINS` | 3 | Number of refinement chains, each an excursion walk followed by polish. More chains give less wire and fewer vias at roughly linear extra time. |
-
-All other limits are formulas of the design size. [CONFIG.md](CONFIG.md) documents them.
+There are no tuning options. All limits are formulas of the design size. [CONFIG.md](CONFIG.md) documents them.
 
 ## Checking a result
 
@@ -81,8 +75,7 @@ blue-route is judged with OpenROAD's checker. The checker is not part of this to
 
 - **One technology so far: ASAP7.** The routing algorithms read the technology from the LEF, but the design-rule set in `src/core/legality.cpp` and `src/legality/` is calibrated against `drt::check_drc` on ASAP7 (line-end and keep-out, spacing, corner spacing, minimum area, cut rules), and the top routing layer is fixed at M7 (`MAXL` in `include/brx/construction_policy.hpp`). A LEF rule it doesn't model stops the run with an error rather than risk an illegal route. Another PDK needs its rule set added and calibrated.
 - **Routing layers M2–M7.** M1 is used only for pin access.
-- **Up to 16 threads.**
-- **No macros or SRAM blocks yet.** Their tests are pending on the ORFS ASAP7 reference designs.
+- **Macros.** Designs with SRAM macros route clean on the ORFS ASAP7 references we test (`riscv32i`, `swerv_wrapper`, `cva6`), but macro pin access has seen less testing than standard cells.
 
 ## How it works
 

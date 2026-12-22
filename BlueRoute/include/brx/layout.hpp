@@ -8,20 +8,27 @@ struct Term {
   vector<Cand> refineAccess;      // legal on-track LEF accesses retained for post-route trials
   vector<Cand> acc;               // pin access candidates (cell pins)
   int ioL = -1, iot = 0, ioa = 0; // IO port: layer, track, along
+  bool macroPort = false;
+  bool needsLanding = false; // private macro cut must retain minimum-area metal at the access
+  int escapeColumn = -1;
+  array<int, 3> macroExit{-1, 0, 0}; // provisional cut beyond an immutable boundary lead
   int chosen = -1;
   vector<array<int, 4>> resv; // soft reservations (L, t, lo, hi) released once the term is connected
 };
 struct Seg {
   int L, t, a, b;
 };
+enum class ViaForm { standard, enclosedM4, leftM6, rightM6 };
 struct Via {
   int k, x, y;
+  ViaForm form = ViaForm::standard;
 };
 struct Net {
   string name;
   vector<Term> terms;
-  int drv = -1;    // driving term (cell output / input port)
-  bool pd = false; // Prim-Dijkstra tree (path lengths from the driver below)
+  int routingTop = 3; // VIA56 on a default M6 wire fails the foundry GDS deck.
+  int drv = -1;       // driving term (cell output / input port)
+  bool pd = false;    // Prim-Dijkstra tree (path lengths from the driver below)
   vector<long long> plT;
   vector<array<long long, 2>> plS;
   int bx0, by0, bx1, by1;
@@ -29,6 +36,10 @@ struct Net {
   // route
   vector<Seg> segs;
   vector<Via> vias;
+  vector<Seg> accessLandings; // fitted pads held apart from the signal tree during attachment
+  vector<Seg> leads; // immutable macro boundary wires, stored as actual centerlines
+  vector<Via> leadCuts;
+  vector<pair<int, Cand>> additionalAccess; // multiple legal contacts to a connected LEF terminal
   int opens = 0;
   vector<char> inTree;
   vector<char> failedT;

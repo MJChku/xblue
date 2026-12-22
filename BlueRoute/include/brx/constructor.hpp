@@ -5,7 +5,6 @@ void globalPlan();
 int guideRow(int, int, int, int, int), guideCol(int, int, int, int, int);
 struct Router {
   Searcher S;
-  vector<vector<int>> plans;
 
   void commitPath(Net &N, int netId, const Req &r, const vector<int> &plan, const int *t);
   void addVia(Net &N, int netId, int kk, int x, int y);
@@ -107,9 +106,20 @@ struct Router {
   // ---- connection-level scheduling (non-repair): one Prim step at a time inside a small window
   void netInit(int netId);
   // pick the next term (Prim) and its window; pu = -1 when the net is finished
-  void netPick(int netId);
-  void netStep(int netId);
+  struct Nearest {
+    long long distance = LLONG_MAX;
+    int candidate = 0, kind = 0, index = 0, contact = 0, x = 0, y = 0;
+  };
+  struct TwigDistances {
+    vector<Nearest> targets;
+    size_t segments = 0;
+  };
+  void netPick(int netId, TwigDistances &, int newPin);
+  int netStep(int netId);
   bool filterTg = false;
   void routeNet(int netId, bool repair);
   void releaseNet(int netId);
 };
+
+bool joinComponents(int id, bool diagnose);
+void completeGeometry(const vector<int> &order);

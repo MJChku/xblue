@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
-#include <cstdlib>
 #include "brx/worker.hpp"
 #include "brx/window_rules.hpp"
 namespace brx {
@@ -17,40 +16,276 @@ public:
       if (movable(id) && !layouts[id].runs.empty())
         ids.push_back(id);
   }
-  void pass(Phase phase, size_t visits) {
-    if (ids.empty())
+  double tExplore = 0, tCross = 0;
+  // Coarse bucket grid over sibling write footprints for dependency queries.
+  struct Buckets {
+    int size = 4000 * KS, nx = 1, ny = 1;
+    vector<vector<int>> cells;
+    vector<int> used;
+    void init() {
+      nx = DIEX / size + 1;
+      ny = DIEY / size + 1;
+      cells.assign(size_t(nx) * ny, {});
+    }
+    void clear() {
+      for (int u : used)
+        cells[u].clear();
+      used.clear();
+    }
+    template <class F> void each(const Box &b, F f) {
+      int x0 = max(0, b.x0 / size), x1 = min(nx - 1, max(0, b.x1 / size));
+      int y0 = max(0, b.y0 / size), y1 = min(ny - 1, max(0, b.y1 / size));
+      for (int x = x0; x <= x1; ++x)
+        for (int y = y0; y <= y1; ++y)
+          f(x * ny + y);
+    }
+    void insert(const Box &b, int i) {
+      each(b, [&](int c) {
+        if (cells[c].empty())
+          used.push_back(c);
+        cells[c].push_back(i);
+      });
+    }
+    template <class F> void query(const Box &b, F f) {
+      each(b, [&](int c) {
+        for (int j : cells[c])
+          f(j);
+      });
+    }
+  } grid;
+  vector<unsigned> mark_;
+  unsigned seen = 0;
+  // Dirty-set scheduling: a chain after the first revisits only nets whose
+  // trees lie near geometry the previous chain changed. The grid marks cells
+  // under each published write footprint, widened by the move search reach.
+  int cell = 2000 * KS, nx = 0, ny = 0, halo = 1000 * KS;
+  vector<char> dirty, marking;
+  bool measureOnly = false;
+  int dirtyDef = 2;
+  vector<char> activeMark, chainTouched, prevTouched;
+  vector<char> marks[3];
+  size_t batchSize(size_t population) const {
+    // Large designs (BoomCore: 3850) commit through dependency levels, so a
+    // wide batch costs little serial time; small designs keep 128.
+    size_t wide = population / 64, batch = wide >= 512 ? wide : 128;
+    if (const char *e = getenv("BRX_BATCH"))
+      batch = atoi(e);
+    return batch;
+  }
+  void mark(Box b) {
+    if (b.empty())
       return;
+    int x0 = max(0, (b.x0 - halo) / cell), x1 = min(nx - 1, max(0, (b.x1 + halo) / cell));
+    int y0 = max(0, (b.y0 - halo) / cell), y1 = min(ny - 1, max(0, (b.y1 + halo) / cell));
+    for (int x = x0; x <= x1; ++x)
+      for (int y = y0; y <= y1; ++y)
+        marking[size_t(x) * ny + y] = 1;
+  }
+  bool near(const Box &b) const {
+    if (b.empty())
+      return false;
+    int x0 = max(0, b.x0 / cell), x1 = min(nx - 1, max(0, b.x1 / cell));
+    int y0 = max(0, b.y0 / cell), y1 = min(ny - 1, max(0, b.y1 / cell));
+    for (int x = x0; x <= x1; ++x)
+      for (int y = y0; y <= y1; ++y)
+        if (dirty[size_t(x) * ny + y])
+          return true;
+    return false;
+  }
+  // Chain-to-chain active sets. def 0: near changed geometry; 1: nets the
+  // previous chain improved; 2: union of both.
+  vector<char> activeMarks(int def) {
+    vector<char> keep(NETS.size());
+    if (def != 1) {
+#pragma omp parallel for schedule(dynamic, 1024)
+      for (size_t k = 0; k < ids.size(); ++k)
+        keep[ids[k]] = near(treeBox(layouts[ids[k]]));
+    }
+    if (def != 0)
+      for (int id : ids)
+        keep[id] |= prevTouched[id];
+    return keep;
+  }
+  vector<int> activeSet(int def) {
+    dirty.swap(marking);
+    fill(marking.begin(), marking.end(), 0);
+    prevTouched.swap(chainTouched);
+    chainTouched.assign(NETS.size(), 0);
+    if (measureOnly)
+      for (int d = 0; d < 3; ++d)
+        marks[d] = activeMarks(d);
+    auto keep = activeMarks(def);
+    vector<int> out;
+    for (int id = 0; id < int(NETS.size()); ++id)
+      if (keep[id] && movable(id) && !layouts[id].runs.empty())
+        out.push_back(id);
+    return out;
+  }
+  void pass(Phase phase, size_t visits, vector<int> &set) {
+    if (set.empty())
+      return;
+    double t0 = now();
+    tExplore = tCross = 0;
+    crossTimes = {};
     mt19937 order(mix(seed + epoch));
-    shuffle(ids.begin(), ids.end(), order);
+    shuffle(set.begin(), set.end(), order);
     // Siblings read exactly the same board for the whole batch. Sorting
     // publication by logical worker number decouples commits from OMP timing.
-    constexpr int batch = 128;
+    // Siblings of one batch wait for the slowest of them, so large designs
+    // use proportionally wider batches. Small designs keep 128.
+    size_t batch = batchSize(ids.size());
+    if (grid.cells.empty())
+      grid.init();
+    mark_.assign(batch, 0);
+    seen = 0;
+    size_t published_ = 0, outside = 0, inside[3] = {0, 0, 0};
+    vector<char> touched(NETS.size());
     for (size_t base = 0; base < visits; base += batch) {
       int n = min<size_t>(batch, visits - base);
       vector<Child> siblings(n);
-#pragma omp parallel for schedule(dynamic, 1)
+      double ta = now();
+      // Start the largest trees first so the batch barrier waits less.
+      vector<std::pair<size_t, int>> lpt(n);
       for (int i = 0; i < n; ++i) {
-        int id = ids[(base + i) % ids.size()];
+        int id = set[(base + i) % set.size()];
+        lpt[i] = {layouts[id].runs.size() + layouts[id].cuts.size(), i};
+      }
+      stable_sort(lpt.begin(), lpt.end(), [](auto a, auto b) { return a.first > b.first; });
+#pragma omp parallel for schedule(dynamic, 1)
+      for (int k = 0; k < n; ++k) {
+        int i = lpt[k].second;
+        int id = set[(base + i) % set.size()];
         siblings[i] = explore(id, mix(seed + epoch * 1000003u + unsigned(base + i)), phase, base + i);
+        speculate(siblings[i]);
       }
+      double tb = now();
       ++epoch;
-      for (auto &c : siblings) {
-        crossChild(c, stats, stamps, epoch);
+      // Commit in dependency levels. Child i depends on an earlier sibling j
+      // when j's writes reach i's reads; the sequential order only matters
+      // along those edges, so each level settles in parallel against the
+      // board holding every accepted lower level, then publishes in order.
+      vector<int> level(n, -1), deps;
+      vector<vector<int>> after(n);
+      int top = -1;
+      grid.clear();
+      for (int i = 0; i < n; ++i) {
+        auto &c = siblings[i];
+        for (size_t m = 0; m < countMoves; ++m)
+          stats[m].tried += c.visits[m];
+        if (c.best.empty())
+          continue;
+        int lv = 0;
+        ++seen;
+        grid.query(c.reads, [&](int j) {
+          if (mark_[j] != seen && siblings[j].writes.meets(c.reads)) {
+            mark_[j] = seen;
+            lv = max(lv, level[j] + 1);
+            after[i].push_back(j);
+          }
+        });
+        level[i] = lv;
+        top = max(top, lv);
+        grid.insert(c.writes, i);
       }
+      vector<vector<int>> byLevel(top + 1);
+      for (int i = 0; i < n; ++i)
+        if (level[i] >= 0)
+          byLevel[level[i]].push_back(i);
+      vector<char> accepted(n);
+      crossTimes.levels += top + 1;
+      for (auto &members : byLevel) {
+        double s0 = now();
+        int m = int(members.size());
+#pragma omp parallel for schedule(dynamic, 1)
+        for (int k = 0; k < m; ++k) {
+          int i = members[k];
+          auto &c = siblings[i];
+          bool stale = false;
+          for (const auto &[id, t] : c.best)
+            stale |= stamps[id] == epoch;
+          if (stale)
+            continue;
+          bool fresh = none_of(after[i].begin(), after[i].end(), [&](int j) { return accepted[j]; });
+          accepted[i] = settle(c, fresh);
+        }
+        double s1 = now();
+        for (int i : members) {
+          auto &c = siblings[i];
+          if (!accepted[i])
+            continue;
+          commit(c, stats, stamps, epoch);
+          mark(c.writes);
+          ++published_;
+          if (measureOnly && !activeMark.empty() && !activeMark[set[(base + i) % set.size()]])
+            ++outside;
+          for (const auto &[id, t] : c.best)
+            touched[id] = chainTouched[id] = 1;
+          for (int d = 0; d < 3; ++d)
+            if (measureOnly && !marks[d].empty() && marks[d][set[(base + i) % set.size()]])
+              ++inside[d];
+        }
+        crossTimes.settle += s1 - s0;
+        crossTimes.publish += now() - s1;
+      }
+      tExplore += tb - ta;
+      tCross += now() - tb;
     }
+    cerr << "[refine] phase " << int(phase) << " visits " << visits << " " << fixed << setprecision(3) << now() - t0
+         << " s (explore " << tExplore << ", cross " << tCross << " settle " << crossTimes.settle << " levels "
+         << crossTimes.levels << " publish " << crossTimes.publish << ") accepted " << published_ << " nets "
+         << count(touched.begin(), touched.end(), 1) << "/" << set.size();
+    if (measureOnly && !marks[0].empty())
+      cerr << " accepted-in geo " << inside[0] << " touched " << inside[1] << " both " << inside[2];
+    cerr << "\n";
+  }
+  size_t sinksOf(const vector<int> &set) const {
+    size_t sinks = 0;
+    for (int id : set)
+      sinks += NETS[id].terms.size() - 1;
+    return sinks;
   }
   void run() {
-    size_t sinks = 0;
-    for (int id : ids)
-      sinks += NETS[id].terms.size() - 1;
-    pass(Phase::buildTrees, ids.size());
-    pass(Phase::straighten, ids.size());
-    const char *chainsEnv = getenv("BRX_CHAINS");
-    const int chains = chainsEnv ? atoi(chainsEnv) : 3;
-    for (int chain = 0; chain < chains; ++chain) {
-      pass(Phase::walk, (sinks + 7) / 8);
-      pass(Phase::polish, ids.size());
+    if (const char *e = getenv("BRX_CELL"))
+      cell = atoi(e) * KS;
+    if (const char *e = getenv("BRX_HALO"))
+      halo = atoi(e) * KS;
+    nx = DIEX / cell + 1;
+    ny = DIEY / cell + 1;
+    dirty.assign(size_t(nx) * ny, 0);
+    chainTouched.assign(NETS.size(), 0);
+    marking = dirty;
+    const char *mode = getenv("BRX_DIRTY");
+    if (const char *e = getenv("BRX_DIRTYDEF"))
+      dirtyDef = atoi(e);
+    bool useDirty = false;
+    if (mode)
+      useDirty = atoi(mode) != 0, measureOnly = atoi(mode) == 2;
+    pass(Phase::buildTrees, ids.size(), ids);
+    pass(Phase::straighten, ids.size(), ids);
+    for (int chain = 0; chain < 6; ++chain) {
+      double c0 = now();
+      vector<int> active, *set = &ids;
+      if (chain > 0 && useDirty) {
+        active = activeSet(dirtyDef);
+        if (!measureOnly)
+          set = &active;
+      } else {
+        fill(marking.begin(), marking.end(), 0);
+        chainTouched.assign(NETS.size(), 0);
+      }
+      size_t live = chain > 0 && useDirty ? active.size() : ids.size();
+      pass(Phase::walk, (sinksOf(*set) + 7) / 8, *set);
+      pass(Phase::polish, set->size(), *set);
+      cerr << "[chain] " << chain << " " << fixed << setprecision(3) << now() - c0 << " s, active " << live << "/"
+           << ids.size() << "\n";
     }
+    // Wide batches see fewer sibling commits per pass; closing polishes
+    // recover that at a fraction of the time the wide batches save.
+    int closing = batchSize(ids.size()) > 128 ? 2 : 0;
+    if (const char *e = getenv("BRX_CLOSE"))
+      closing = atoi(e);
+    for (int k = 0; k < closing; ++k)
+      pass(Phase::polish, ids.size(), ids);
     for (size_t i = 0; i < countMoves; ++i)
       cout << "move " << moves[i].name << " " << stats[i].tried << " " << stats[i].accepted << " "
            << stats[i].saved.wire << " " << stats[i].saved.vias << "\n";
@@ -58,10 +293,77 @@ public:
 };
 } // namespace
 } // namespace brx
+namespace {
+// Report witnesses and stranded cut plates that survive the final V5 fit.
+void audit(const char *stage) {
+  {
+    static const brx::Patch empty;
+    brx::View view{empty, empty};
+    size_t residual = 0;
+    int count = int(brx::layouts.size());
+    vector<decltype(brx::windowErrors(0, brx::layouts[0], view))> found(count);
+#pragma omp parallel for schedule(dynamic, 512)
+    for (int id = 0; id < count; ++id) {
+      auto errors = brx::windowErrors(id, brx::layouts[id], view);
+      auto physical = brx::physicalErrors(id, brx::layouts[id], view);
+      errors.insert(physical.begin(), physical.end());
+      found[id] = move(errors);
+    }
+    for (int id = 0; id < count; ++id) {
+      const auto &errors = found[id];
+      residual += errors.size();
+      for (auto w : errors)
+        cerr << "[audit " << stage << "] " << NETS[id].name << " M" << w.layer + 2 << " track " << w.track << " along "
+             << w.along << " neighbor " << (w.neighbor >= 0 ? NETS[w.neighbor].name : to_string(w.neighbor))
+             << "\n";
+    }
+    // A cut whose upper (k >= 1) plate has no same-net run on that layer.
+    size_t bare = 0;
+    for (int id = 0; id < int(brx::layouts.size()); ++id) {
+      const auto &t = brx::layouts[id];
+      for (auto v : t.cuts)
+        for (int l : {v.k - 1, v.k}) {
+          if (l < 1 || l >= NL)
+            continue;
+          int tr = brx::cross(l, v), a = brx::along(l, v);
+          bool covered = false;
+          for (auto s : t.runs)
+            covered |= s.L == l && s.t == tr && s.a - LI[l].pad <= a && a <= s.b + LI[l].pad;
+          for (auto s : NETS[id].leads)
+            covered |= s.L == l && s.t == tr && s.a - LI[l].pad <= a && a <= s.b + LI[l].pad;
+          for (auto s : NETS[id].accessLandings)
+            covered |= s.L == l && s.t == tr && s.a - LI[l].pad <= a && a <= s.b + LI[l].pad;
+          if (!covered && ++bare <= 20)
+            cerr << "[audit " << stage << "] bare M" << l + 2 << " plate " << NETS[id].name << " V" << v.k + 1 << " "
+                 << v.y / KS << " " << v.x / KS << "\n";
+        }
+    }
+    cerr << "[audit " << stage << "] residual " << residual << " bare " << bare << "\n";
+  }
+}
+} // namespace
 void refine(unsigned seed) {
+  double t0 = now(), t;
+  auto lap = [&](const char *what) {
+    double n = now();
+    cerr << "[time] " << what << " " << fixed << setprecision(3) << n - t << " s\n";
+    t = n;
+  };
+  t = t0;
   brx::prepareBoard();
+  lap("prepareBoard");
   brx::Population(seed).run();
+  lap("population");
   brx::repairEndcaps();
+  lap("repairEndcaps");
+  brx::lowerV5Branches();
+  lap("lowerV5Branches");
   brx::closeWindows();
+  lap("closeWindows");
+  brx::fitV5Ends();
+  lap("fitV5Ends");
+  audit("final");
+  lap("audit");
   brx::exportBoard();
+  lap("exportBoard");
 }

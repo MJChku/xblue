@@ -1,6 +1,20 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/constructor.hpp"
 
+namespace {
+// An IO landing or direct M2 pin is a fixed contact without a routing cut.
+int contact(const Term &pin, Seg run) {
+  int at = -1;
+  if (pin.ioL == run.L && pin.iot == run.t)
+    at = pin.ioa;
+  if (pin.ioL < 0 && run.L == 0 && pin.chosen >= 0) {
+    auto access = pin.acc[pin.chosen];
+    if (access.x == run.t)
+      at = access.y;
+  }
+  return at >= run.a && at <= run.b ? at : -1;
+}
+} // namespace
 int Router::findSeg(int Bid, int L, int t, int lo, int hi) {
   Net &B = NETS[Bid];
   for (int j = 0; j < (int)B.segs.size(); j++) {
@@ -65,7 +79,7 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
     vs.push_back(vi);
   }
   for (const Term &T : B.terms)
-    if (T.ioL == L && T.iot == s.t && T.ioa >= s.a && T.ioa <= s.b)
+    if (contact(T, s) >= 0)
       return false;
   for (int j = 0; j < (int)B.segs.size(); j++)
     if (j != si && B.segs[j].L == L && B.segs[j].t == s.t && B.segs[j].a <= s.b + 2 * pad &&
@@ -111,9 +125,9 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
       nb = max(nb, al);
     }
     for (const Term &T : B.terms)
-      if (T.ioL == p.L && T.iot == p.t && T.ioa >= p.a && T.ioa <= p.b) {
-        na = min(na, T.ioa);
-        nb = max(nb, T.ioa);
+      if (int at = contact(T, p); at >= 0) {
+        na = min(na, at);
+        nb = max(nb, at);
       }
     // keep contact with own overlapping segments on the same track
     for (int j2 = 0; j2 < (int)B.segs.size(); j2++) {

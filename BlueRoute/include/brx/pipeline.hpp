@@ -7,5 +7,5 @@ void construct(int);
 void complete(const vector<int> &);
 void fixMinArea();
 void fixR2();
-void writeDef(const brx::io::Document &, const string &);
+void writeDef(brx::io::Document &, const string &);
 void refine(unsigned);

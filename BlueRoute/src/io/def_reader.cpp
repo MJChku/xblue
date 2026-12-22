@@ -35,7 +35,7 @@ void net(Reader &r, Design &d) {
   while (r.accept("(")) {
     auto a = r.take(), b = r.take();
     r.expect(")");
-    n.terms.emplace_back(a, b);
+    n.terms.emplace_back(std::move(a), std::move(b));
   }
   while (r.peek() != ";") {
     r.expect("+");
@@ -71,9 +71,11 @@ void grid(Reader &r, Design &d, bool global) {
   if (start < 0 || count <= 0 || step <= 0 || start + 1LL * (count - 1) * step > 100000000)
     r.error("invalid grid range");
   if (global) {
-    if (start != 0 || (d.gcell && d.gcell != step))
-      r.error("unsupported asymmetric/nonzero-origin GCell grid");
-    d.gcell = step;
+    int i = axis == "Y";
+    if (d.gcellPitch[i])
+      r.error("multiple GCELLGRID patterns on " + axis + " require an external guide");
+    d.gcellPitch[i] = step;
+    d.gcellOrigin[i] = start;
   } else {
     if (r.accept("MASK")) {
       r.integer();
@@ -94,6 +96,7 @@ Design readDef(const string &path, const Library &lib) {
   std::set<string> sections;
   bool finished = false, named = false;
   while (!r.eof()) {
+    size_t sectionStart = r.position();
     string key = r.take();
     if (key == "END") {
       r.expect("DESIGN");
@@ -148,6 +151,12 @@ Design readDef(const string &path, const Library &lib) {
     if (key != "COMPONENTS" && key != "PINS" && key != "NETS" && key != "SPECIALNETS" && key != "BLOCKAGES" &&
         key != "VIAS" && key != "NONDEFAULTRULES" && key != "GROUPS" && key != "REGIONS" && key != "FILLS")
       r.error("unsupported DEF section " + key);
+    if (d.viaInsert == string::npos)
+      d.viaInsert = sectionStart;
+    if (key == "VIAS") {
+      d.viaCountOffset = r.position();
+      d.viaCountLength = r.peek().size();
+    }
     int count = r.integer();
     r.expect(";");
     if (count < 0)
@@ -171,6 +180,8 @@ Design readDef(const string &path, const Library &lib) {
       else
         r.statement(); // placement groups and regions, preserved in the DEF
     }
+    if (key == "VIAS")
+      d.viaEntries = r.position();
     r.expect("END");
     r.expect(key);
   }

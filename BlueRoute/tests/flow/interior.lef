@@ -1,0 +1,19 @@
+VERSION 5.8 ;
+MACRO interior
+  CLASS BLOCK ;
+  SIZE 2.400 BY 2.400 ;
+  SYMMETRY X Y R90 ;
+  PIN out
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER M4 ;
+      RECT 0.912 1.140 1.200 1.260 ;
+    END
+  END out
+  OBS
+    LAYER M4 ;
+      RECT 0 0 2.400 2.400 ;
+  END
+END interior
+END LIBRARY

@@ -37,6 +37,7 @@ struct Rail {
   int layer, track, low, high;
 };
 bool shiftRun(Tree &, int id, int index, int target);
+bool changeBranchLayer(Tree &, int id, int index, int targetLayer, int targetTrack);
 bool changeLayer(Tree &, int id, int index, int targetLayer);
 bool trim(Tree &, int);
 int preferredTrack(const Tree &, int id, int index);

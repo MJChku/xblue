@@ -22,6 +22,7 @@ struct Pin {
   vector<Shape> shapes;
 };
 struct Master {
+  bool block = false;
   int width = 0, height = 0;
   vector<Pin> pins;
   vector<Shape> obs;
@@ -56,7 +57,9 @@ struct Signal {
 };
 struct Design {
   string text;
-  int width = 0, height = 0, gcell = 0, maxSpacing = 2000, units = 0;
+  int width = 0, height = 0, maxSpacing = 2000, units = 0;
+  std::array<int, 2> gcellPitch{}, gcellOrigin{}; // DEF X and Y axes, in nm
+  size_t viaInsert = string::npos, viaCountOffset = 0, viaCountLength = 0, viaEntries = 0;
   vector<Track> tracks;
   vector<Component> cells;
   vector<Port> ports;
@@ -68,6 +71,8 @@ struct Design {
 };
 struct Document {
   string text;
+  std::array<string, 4> viaNames;
+  size_t viaInsert = 0, viaCountOffset = 0, viaCountLength = 0, viaEntries = 0, viaCount = 0;
   vector<size_t> ends;
 };
 string readText(const string &path);

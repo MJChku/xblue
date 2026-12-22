@@ -2,14 +2,12 @@ CXX ?= g++
 CXXFLAGS ?= -O3 -g0
 CPPFLAGS += -Iinclude
 export TMPDIR := $(CURDIR)/build/tmp
-# Directory holding asap7_tech_1x_201209.lef (needed only by `make test-readers`).
-ASAP7_LEF_DIR ?=
-export ASAP7_LEF_DIR
 sources := $(wildcard src/*.cpp src/*/*.cpp)
 objects := $(patsubst src/%.cpp,build/%.o,$(sources))
 
 brx: $(objects)
-	$(CXX) -fopenmp $^ -o $@
+	$(CXX) -fopenmp $^ -o $@.pending
+	mv $@.pending $@
 
 build/%.o: src/%.cpp
 	@mkdir -p $(@D) $(TMPDIR)
@@ -28,7 +26,7 @@ test: test-cycle
 .PHONY: test-cycle
 test-cycle: build/test_cycle
 	./build/test_cycle
-build/test_cycle: tests/cycle.cpp build/moves/cycle.o build/refine/neighborhood.o build/refine/run_edit.o build/core/legality.o build/legality/polygon_fit.o build/legality/cut_spacing.o build/core/tree.o build/core/board.o build/legality/worker_window.o
+build/test_cycle: tests/cycle.cpp build/moves/cycle.o build/refine/neighborhood.o build/refine/run_edit.o build/core/trim_contacts.o build/core/legality.o build/legality/polygon_fit.o build/legality/cut_spacing.o build/core/tree.o build/core/board.o build/legality/worker_window.o
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $^ -o $@
 
 .PHONY: test-rules test-window
@@ -46,7 +44,7 @@ build/test_window: tests/worker_window.cpp build/legality/worker_window.o build/
 test: test-bridge
 test-bridge: build/test_bridge
 	./build/test_bridge
-build/test_bridge: tests/bridge.cpp build/legality/end_jog.o build/legality/local_bridge.o build/legality/local_shove.o build/legality/local_edit.o build/legality/cut_spacing.o build/legality/polygon_fit.o build/legality/worker_window.o build/core/board.o build/core/tree.o build/io/def_writer.o build/core/verify.o
+build/test_bridge: tests/bridge.cpp build/core/trim_contacts.o build/legality/end_jog.o build/legality/local_bridge.o build/legality/local_shove.o build/legality/local_edit.o build/legality/cut_spacing.o build/legality/polygon_fit.o build/legality/worker_window.o build/core/board.o build/core/tree.o build/io/def_writer.o build/io/def_pin_via.o build/core/verify.o
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $^ -o $@
 
 .PHONY: test-readers
@@ -58,3 +56,59 @@ test-readers: brx build/test_readers
 
 build/test_readers: tests/readers.cpp $(filter-out build/main.o,$(objects))
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $^ -o $@
+
+.PHONY: test-flow test-library test-deck
+flow_platform := $(ASAP7_LEF_DIR)
+test-library: build/test_library
+	./build/test_library $(foreach vt,R L SL,$(flow_platform)/asap7sc7p5t_28_$(vt)_1x_220121a.lef)
+build/test_library: tests/flow/library.cpp $(filter-out build/main.o,$(objects))
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $^ -o $@
+test-flow: brx test-library
+	bash tests/flow/replay.sh
+test-deck: test-access-drc
+	bash tests/deck/run.sh
+
+.PHONY: test-escape
+test: test-escape
+test-escape: build/test_escape
+	./build/test_escape
+build/test_escape: tests/flow/escape_validation.cpp include/brx/occupancy.hpp include/brx/asap7/cut_spacing.hpp include/brx/asap7/parallel_overlap.hpp
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $< -o $@
+
+.PHONY: test-interval
+test: test-interval
+test-interval: build/test_interval
+	./build/test_interval
+build/test_interval: tests/flow/interval.cpp build/construct/interval_bridge.o
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $^ -o $@
+
+# Accepts the original LEFs and placed DEF, and exercises binding without routing.
+build/test_macro_bind: tests/flow/macro_bind.cpp $(filter-out build/main.o,$(objects))
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $^ -o $@
+
+# Includes macro-landing: a private VIA45 M5 plate must carry its own min-area landing
+# (swerv_wrapper round4 Min Area markers). 11 single-thread DRT probes, ~2 s.
+.PHONY: test-access-drc
+test: test-access-drc
+test-access-drc: brx
+	PYTHONDONTWRITEBYTECODE=1 python3 tests/flow/small_drc.py
+
+.PHONY: test-end-bounds
+test: test-end-bounds
+test-end-bounds: build/test_end_bounds
+	./build/test_end_bounds
+build/test_end_bounds: tests/flow/end_bounds.cpp include/brx/end_bounds.hpp include/brx/fixed_tips.hpp
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $< -o $@
+
+.PHONY: test-reconnect-end
+test: test-reconnect-end
+test-reconnect-end: build/test_reconnect_end
+	./build/test_reconnect_end
+build/test_reconnect_end: tests/flow/reconnect_end.cpp $(filter-out build/main.o,$(objects))
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $^ -o $@
+
+# riscv32i macro-pin crop: routed V5s must pass the stock deck's V5.M6.AUX.2.
+.PHONY: test-v5-macro
+test: test-v5-macro
+test-v5-macro: brx
+	bash tests/flow/v5_macro.sh

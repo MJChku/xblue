@@ -155,8 +155,9 @@ bool repair(int id, Witness w) {
             return true;
         }
   }
-  return shoveForClearance(id, w) || moveBridge(id, w) || shoveForClearance(id, w, false) ||
-         shoveEnds(id, w) || jogWitness(id, w);
+  return packEndWindow(id, w) || moveFacingEnd(id, w) || shoveForClearance(id, w) || moveBridge(id, w) ||
+         shoveForClearance(id, w, false) || shoveEnds(id, w) || jogWitness(id, w) || reconnectPair(id, w) ||
+         reconnectEnd(id, w) || reconnectPinAtEnd(id, w) || shoveContact(id, w);
 }
 } // namespace
 void closeWindows() {
@@ -164,13 +165,26 @@ void closeWindows() {
   View view{empty, empty};
   for (int pass = 0;; ++pass) {
     int fixed = 0, remaining = 0;
-    for (int id = 0; id < int(layouts.size()); ++id) {
-      auto errors = windowErrors(id, layouts[id], view);
-      auto physical = physicalErrors(id, layouts[id], view);
-      errors.insert(physical.begin(), physical.end());
-      if (errors.empty())
+    // Inspect a read-only batch in parallel. Repairs still run strictly in
+    // net order. After touching the board discard all later observations.
+    constexpr int batch = 256;
+    array<set<Witness>, batch> witnesses;
+    for (int first = 0; first < int(layouts.size());) {
+      int count = min(batch, int(layouts.size()) - first);
+#pragma omp parallel for schedule(static) if(count >= 64)
+      for (int i = 0; i < count; ++i) {
+        int id = first + i;
+        witnesses[i] = windowErrors(id, layouts[id], view);
+        witnesses[i].merge(physicalErrors(id, layouts[id], view));
+      }
+      int i = 0;
+      while (i < count && witnesses[i].empty())
+        ++i;
+      first += i;
+      if (i == count)
         continue;
-      for (auto w : errors) {
+      int id = first++;
+      for (auto w : witnesses[i]) {
         if (!windowErrors(id, layouts[id], view).count(w) && !physicalErrors(id, layouts[id], view).count(w))
           continue;
         if (repair(id, w))
@@ -184,9 +198,11 @@ void closeWindows() {
       if (remaining)
         for (int id = 0; id < int(layouts.size()); ++id) {
           auto log = [&](const char *type, const set<Witness> &errors) {
-            for (auto w : errors)
+            for (auto w : errors) {
               cerr << "[blocked] " << NETS[id].name << " " << type << " M" << w.layer + 2 << " track "
                    << w.track << " along " << w.along << " neighbor " << w.neighbor << "\n";
+              describeWitness(id, w, view);
+            }
           };
           log("worker", windowErrors(id, layouts[id], view));
           log("geometry", physicalErrors(id, layouts[id], view));

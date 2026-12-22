@@ -85,9 +85,10 @@ void Router::setWindow(Req &r, int M) {
 
 bool Router::tryPlans(Net &N, int netId, Req &r, int maxPlans, long long bud, int maxK) {
   long long dist = llabs(r.sx - r.ex) + llabs(r.sy - r.ey);
-  genPlans(r.L0, r.kind, r.Lt, dist, plans);
+  const auto &plans = layerPlans(r.L0, r.kind, r.Lt, dist);
   if (gClk)
     maxK = max(maxK, 10);
+  const auto query = Searcher::newQuery();
   int np = 0;
   for (auto &plan : plans) {
     if ((int)plan.size() - 1 > maxK)
@@ -98,7 +99,7 @@ bool Router::tryPlans(Net &N, int netId, Req &r, int maxPlans, long long bud, in
       break;
     if (spent > spendCap)
       return false;
-    bool ok1 = S.run(r, plan, bud);
+    bool ok1 = S.run(r, plan, bud, query);
     spent += S.nodes;
     if (ok1) {
       commitPath(N, netId, r, plan, S.t);
@@ -117,7 +118,7 @@ bool Router::tryPlans(Net &N, int netId, Req &r, int maxPlans, long long bud, in
       rr.ex = r.sx;
       rr.ey = r.sy;
       vector<int> rp(plan.rbegin(), plan.rend());
-      bool ok2 = S.run(rr, rp, bud);
+      bool ok2 = S.run(rr, rp, bud, query);
       spent += S.nodes;
       if (ok2) {
         commitPath(N, netId, rr, rp, S.t);

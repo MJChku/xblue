@@ -50,29 +50,35 @@ void Reader::next() {
     }
     error("unterminated quoted string");
   }
-  auto delim = [](char c) {
-    return std::isspace(static_cast<unsigned char>(c)) || c == '(' || c == ')' || c == ';' || c == '#';
-  };
   if (ch == '(' || ch == ')' || ch == ';') {
     token += ch;
     return;
   }
-  for (;;) {
-    if (ch == '\\') {
-      if (cursor == text.size())
-        error("incomplete name escape");
-      ch = text[cursor++];
-    }
-    token += ch;
-    if (cursor == text.size() || delim(text[cursor]))
+  // Copy ordinary spans in one operation. Backslashes quote exactly the
+  // following byte, including whitespace and delimiters.
+  static const auto special = [] {
+    std::array<bool, 256> table{};
+    for (unsigned i = 0; i < table.size(); ++i)
+      table[i] = std::isspace(i) || i == '(' || i == ')' || i == ';' || i == '#' || i == '\\';
+    return table;
+  }();
+  cursor = start;
+  do {
+    size_t begin = cursor;
+    while (cursor < text.size() && !special[static_cast<unsigned char>(text[cursor])])
+      ++cursor;
+    token.append(text, begin, cursor - begin);
+    if (cursor == text.size() || text[cursor] != '\\')
       break;
-    ch = text[cursor++];
-  }
+    if (++cursor == text.size())
+      error("incomplete name escape");
+    token += text[cursor++];
+  } while (cursor < text.size());
 }
 string Reader::take() {
   if (eof())
     error("unexpected end of file");
-  string t = token;
+  string t = std::move(token);
   next();
   return t;
 }

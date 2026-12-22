@@ -24,6 +24,22 @@ void orientations() {
     assert(has({s}, "M2", x + 100, y + 200, x + dx + 100, y + dy + 200));
   }
 }
+void macroOrigin(Library &lib) {
+  readLef("tests/io/origin.lef", lib);
+  const auto &m = lib.masters.at("origin_test");
+  auto d = readDef("tests/io/origin.def", lib);
+  // Independent OpenDB getITerm().getBBox() on the eight placed instances.
+  const vector<array<int, 4>> expected{
+      {1129, 1115, 1165, 1133}, {1103, 1297, 1139, 1315}, {1129, 1297, 1165, 1315}, {1103, 1115, 1139, 1133},
+      {1115, 1103, 1133, 1139}, {1297, 1129, 1315, 1165}, {1297, 1103, 1315, 1139}, {1115, 1129, 1133, 1165}};
+  assert(d.cells.size() == expected.size());
+  for (size_t i = 0; i < d.cells.size(); ++i) {
+    const auto &c = d.cells[i];
+    const auto b = expected[i];
+    auto s = place(m.pin("P").shapes.at(0), c.orient, c.at, m.width, m.height);
+    assert(has({s}, "M2", b[0], b[1], b[2], b[3]));
+  }
+}
 void importedObstacles() {
   assert(!OCC[2].isFree(2508 * KS, 1900 * KS, 1910 * KS, 0)); // wide PG stripe
   assert(!OCC[1].isFree(2997 * KS, 3000 * KS, 3050 * KS, 0)); // M3 routing blockage
@@ -41,13 +57,15 @@ int main(int argc, char **argv) {
   readLef(argv[1], lib);
   readLef(cells, lib);
   validateTech(lib);
+  macroOrigin(lib);
   assert(lib.layers.at("M4").pitch == 48 && lib.layers.at("V4").type == "CUT");
   const auto &m = lib.masters.at("io_test");
   assert(m.width == 108 && m.height == 270 && m.obs.size() == 1);
   const auto &shapes = m.pin("P").shapes;
   assert(shapes.size() == 2 && has(shapes, "M1", 36, 18, 54, 171) && has(shapes, "M1", 36, 171, 72, 189));
   Design d = readDef(path, lib);
-  assert(d.gcell == 570 && d.nets.size() == 1 && d.specialNets.count("VDD"));
+  assert(d.gcellPitch[0] == 570 && d.gcellPitch[1] == 600 && d.gcellOrigin[1] == 12 && d.nets.size() == 1 &&
+         d.specialNets.count("VDD"));
   assert(d.nets[0].terms[1].first == "u[1]" && d.cells[1].name == "u[1]");
   assert(d.text.substr(d.nets[0].semicolon, 10) == ";\nEND NETS");
   assert(d.rules.at("clocks").empty() && !d.rules.at("power").empty());

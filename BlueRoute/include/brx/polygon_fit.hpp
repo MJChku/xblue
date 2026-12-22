@@ -2,6 +2,7 @@
 #pragma once
 #include "brx/window_rules.hpp"
 namespace brx {
-bool fitPolygon(int id, Seg &, const View &, bool respectReservations = true);
-bool cleanCuts(int id, const Tree &, const View &);
+bool fitPolygon(int id, Seg &, const View &, bool respectReservations = true,
+                pair<int, int> *inspected = nullptr);
+bool cleanCuts(int id, const Tree &, const View &, bool sorted = false);
 } // namespace brx

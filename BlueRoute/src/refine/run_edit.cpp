@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/moves.hpp"
+#include "brx/window_rules.hpp"
 
 namespace brx {
 namespace {
@@ -11,7 +12,7 @@ int other(int l, Via c) { return c.k == l ? l - 1 : l + 1; }
 
 // Move the cuts with the trunk, extend each perpendicular to its new
 // intersection, then trim to the union of all surviving contact points.
-bool relocate(Tree &t, int id, int index, int l, int track) {
+bool relocate(Tree &t, int id, int index, int l, int track, bool local = false) {
   const Seg old = t.runs.at(index);
   if (!onTrack(l, track) || LI[l].vert != LI[old.L].vert)
     return false;
@@ -42,7 +43,12 @@ bool relocate(Tree &t, int id, int index, int l, int track) {
   }
   t.runs[index].t = track;
   t.runs[index].L = l;
-  return trim(t, id);
+  if (!local)
+    return trim(t, id);
+  for (auto [via, j] : incident)
+    if (!trimContacts(id, t, j))
+      return false;
+  return trimContacts(id, t, index);
 }
 } // namespace
 bool trim(Tree &t, int id) {
@@ -64,6 +70,9 @@ bool trim(Tree &t, int id) {
     s.b = hi;
   }
   return true;
+}
+bool changeBranchLayer(Tree &t, int id, int i, int layer, int track) {
+  return relocate(t, id, i, layer, track, true);
 }
 bool shiftRun(Tree &t, int id, int i, int target) {
   return t.runs.at(i).t != target && relocate(t, id, i, t.runs[i].L, target);

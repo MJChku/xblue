@@ -1,29 +1,54 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "brx/fixed_tips.hpp"
 #include "brx/window_rules.hpp"
 #include "brx/physical.hpp"
+#include "brx/nearby.hpp"
 
 namespace brx {
 namespace {
 // check.py inserts a 570 nm GCell grid for these exports. TritonRoute uses
 // seven cells per worker and the maximum spacing of the design's NDRs for its
 // region query (4 um on Pad here). Both ends of a worker are inclusive.
-int worker = 7 * 570, halo = 2000;
-int upperEdge(int v) { return int(floor(double(v - halo) / worker + 0.5)) * worker + halo; }
-int lowerEdge(int v) { return int(floor(double(v + halo) / worker + 0.5)) * worker - halo; }
+array<int, 2> worker{3990, 3990}, origin{};
+int halo = 2000;
+array<vector<array<unsigned char, 2>>, 2> edgeDistances;
+int edgeNear(int coordinate, bool yAxis, int offset) {
+  int base = origin[yAxis] + offset;
+  return int(floor(double(coordinate - base) / worker[yAxis] + 0.5)) * worker[yAxis] + base;
+}
 using Track = pair<int, int>;
 map<Track, vector<pair<int, Exposed>>> index;
 int mergedOwner(int id) { return id < -2 ? -3 - id : id; }
 } // namespace
 
-void configureWindows(int pitchNm, int maxSpacingNm) {
-  worker = 7 * pitchNm;
+void configureWindows(array<int, 2> pitches, array<int, 2> origins, int maxSpacingNm) {
+  for (int i = 0; i < 2; ++i)
+    worker[i] = 7 * (pitches[i] ? pitches[i] : 570);
+  origin = origins;
   halo = max(2000, maxSpacingNm);
+  for (int axis = 0; axis < 2; ++axis) {
+    auto &cache = edgeDistances[axis];
+    int limit = (axis ? DIEX : DIEY) / KS;
+    cache.clear();
+    if (limit > 4 * 1024 * 1024)
+      continue;
+    cache.resize(limit + 1);
+    for (int nm = 0; nm <= limit; ++nm)
+      cache[nm] = {static_cast<unsigned char>(clamp(nm - edgeNear(nm, axis, halo), 0, 255)),
+                   static_cast<unsigned char>(clamp(edgeNear(nm, axis, -halo) - nm, 0, 255))};
+  }
 }
-int boundarySide(int track, int width, int gate) {
+int boundarySide(int track, int width, int gate, bool yAxis) {
   if (gate <= width)
     return 0;
-  int upper = upperEdge(track);
-  int lower = lowerEdge(track);
+  if (width >= 0 && gate < 255 && unsigned(track) < edgeDistances[yAxis].size()) {
+    auto distances = edgeDistances[yAxis][track];
+    if (width < distances[0] && distances[0] <= gate)
+      return -1;
+    return width < distances[1] && distances[1] <= gate;
+  }
+  int upper = edgeNear(track, yAxis, halo);
+  int lower = edgeNear(track, yAxis, -halo);
   if (track - upper > width && track - upper <= gate)
     return -1;
   if (lower - track > width && lower - track <= gate)
@@ -38,7 +63,7 @@ bool pinViewSafe(int id, int term, Cand a) {
   int side = boundarySide(x, 9, 14);
   if (!side)
     return true;
-  int edge = side < 0 ? upperEdge(x) : lowerEdge(x);
+  int edge = edgeNear(x, false, side < 0 ? halo : -halo);
   vector<array<int, 4>> projected;
   for (auto p : pinGeometry[id]) {
     auto r = p.rect;
@@ -59,21 +84,33 @@ bool pinViewSafe(int id, int term, Cand a) {
 
 vector<Exposed> exposedLandings(int id, const Tree &t) {
   vector<Exposed> out;
-  for (auto v : t.cuts) {
+  // Fixed macro-access cuts (leadCuts) are written with the net and DRT
+  // selects them through the same compound via box as a routed cut.
+  vector<Via> cuts = t.cuts;
+  if (id >= 0 && id < int(NETS.size()))
+    cuts.insert(cuts.end(), NETS[id].leadCuts.begin(), NETS[id].leadCuts.end());
+  for (auto v : cuts) {
     for (int l : {v.k - 1, v.k}) {
       if (l < 0)
         continue;
       int tr = cross(l, v) / KS, a = along(l, v) / KS;
       int half = l == v.k ? asap7::upperPadNm[v.k] : asap7::lowerPadNm[v.k];
       int other = l == v.k ? asap7::lowerPadNm[v.k] : asap7::upperPadNm[v.k];
-      int side = boundarySide(tr, asap7::halfWidthNm[l], other);
+      // DRT selects the entire via when its opposite-layer pad meets a
+      // worker. The flush M6 variant reaches 34 nm on just one side of
+      // the M5 wire. Its lower M5 plate can then appear without that wire.
+      bool asymmetricGate = l == 3 && v.k == 4 && v.form != ViaForm::standard;
+      int side = boundarySide(tr, asap7::halfWidthNm[l], asymmetricGate ? 34 : other, LI[l].vert);
+      if (asymmetricGate && side != (v.form == ViaForm::leftM6 ? 1 : -1))
+        side = 0;
       if (!side)
         continue;
-      // The placeholder lower cut used for direct M2 terminals is never emitted.
-      if (!v.k && any_of(t.pins.begin(), t.pins.end(),
-                         [&](Cand c) { return c.via == 2 && c.x == v.x && c.y == v.y; }))
-        continue;
-      out.push_back({l, tr, a - half, a + half, side});
+      int low = a - half, high = a + half;
+      if (l == 4 && v.k == 4 && v.form != ViaForm::standard) {
+        low = a - (v.form == ViaForm::leftM6 ? 12 : 34);
+        high = a + (v.form == ViaForm::leftM6 ? 34 : 12);
+      }
+      out.push_back({l, tr, low, high, side});
     }
   }
   sort(out.begin(), out.end(),
@@ -87,6 +124,9 @@ vector<Exposed> exposedLandings(int id, const Tree &t) {
   }
   out.resize(n);
   return out;
+}
+void addExposed(int id, Exposed s) {
+  index[{s.layer, s.track}].emplace_back(id, s);
 }
 void indexExposed(int id, const Tree &t, bool add) {
   for (auto s : exposedLandings(id, t)) {
@@ -122,7 +162,7 @@ set<Witness> windowErrors(int id, const Tree &t, const View &view) {
     int tr = p.track + p.inward * asap7::pitchNm[p.layer];
     int c = asap7::cornerNm[p.layer];
     for (auto q : nearby(view, p.layer, tr * KS, (p.low - c) * KS, (p.high + c) * KS))
-      if (!isHalo(q.net))
+      if (q.physical && !isHalo(q.net))
         corners(errors, p, tr, q.lo / KS, q.hi / KS, mergedOwner(q.net));
   }
   // A candidate can face a pre-existing pad through the inward neighbor.
@@ -130,7 +170,7 @@ set<Witness> windowErrors(int id, const Tree &t, const View &view) {
     int l = run.L, tr = run.t / KS;
     for (int d : {-1, 1}) {
       int pt = tr + d * asap7::pitchNm[l];
-      if (!boundarySide(pt, asap7::halfWidthNm[l], 32))
+      if (!boundarySide(pt, asap7::halfWidthNm[l], 34, LI[l].vert))
         continue;
       auto check = [&](int owner, Exposed p) {
         if (p.layer == l && p.track == pt && p.inward == -d)
@@ -154,7 +194,7 @@ vector<Exposed> facingPads(int l, int track, int owner, const View &v) {
   int tr = track / KS;
   for (int sign : {-1, 1}) {
     int pt = tr + sign * asap7::pitchNm[l];
-    if (boundarySide(pt, asap7::halfWidthNm[l], 32) != -sign)
+    if (boundarySide(pt, asap7::halfWidthNm[l], 34, LI[l].vert) != -sign)
       continue;
     if (auto it = index.find({l, pt}); it != index.end())
       for (auto [id, p] : it->second)
@@ -172,27 +212,56 @@ set<Witness> physicalErrors(int id, const Tree &t, const View &view) {
   set<Witness> errors;
   for (auto s : t.runs) {
     int l = s.L, pad = LI[l].pad, lo = (s.a - pad) / KS, hi = (s.b + pad) / KS, tr = s.t / KS;
+    auto fitted = fitFixedEnds(l,s.t,lo*KS,hi*KS);
+    if (fitted.first != lo*KS) errors.insert({l,tr,lo,-2});
+    if (fitted.second != hi*KS) errors.insert({l,tr,hi,-2});
     if (hi - lo < asap7::minLengthNm[l])
       errors.insert({l, tr, (lo + hi) / 2, id});
-    int c = asap7::cornerNm[l];
+    if (l == 0) {
+      allNearby(view, l, s.t, lo * KS - LI[l].S + 1, hi * KS + LI[l].S - 1, [&](Iv q) {
+        if (q.net == fixedOwner(id) && (q.hi < lo * KS || q.lo > hi * KS))
+          errors.insert({l, tr, q.hi < lo * KS ? lo : hi, id});
+        return true;
+      });
+    }
+    int c = max(asap7::cornerNm[l], asap7::minimumOverlap(l) / KS);
+    auto neighbor = [&](Iv v) {
+      if (!v.physical || isHalo(v.net))
+        return true;
+      if (v.net >= 0 && v.hi - v.lo >= asap7::minimumOverlap(l) &&
+          asap7::shortOverlap(l, lo * KS, hi * KS, v.lo, v.hi))
+        errors.insert({l, tr, lo * KS > v.lo ? lo : hi, v.net});
+      if (asap7::facingEnds(lo * KS - v.hi, l))
+        errors.insert({l, tr, lo, v.net});
+      if (asap7::facingEnds(v.lo - hi * KS, l))
+        errors.insert({l, tr, hi, v.net});
+      return true;
+    };
     for (int sign : {-1, 1}) {
       int nearTr = s.t + sign * asap7::pitchNm[l] * KS;
-      for (int end : {lo, hi})
-        for (auto v : nearby(view, l, nearTr, (end - c) * KS, (end + c) * KS)) {
-          if (isHalo(v.net))
-            continue; // coupling reservations have no polygon in the DEF
-          if (asap7::facingEnds(lo * KS - v.hi, l))
-            errors.insert({l, tr, lo, v.net});
-          if (asap7::facingEnds(v.lo - hi * KS, l))
-            errors.insert({l, tr, hi, v.net});
-        }
+      if (hi - lo <= 2 * c)
+        allNearby(view, l, nearTr, (lo - c) * KS, (hi + c) * KS, neighbor);
+      else {
+        allNearby(view, l, nearTr, (lo - c) * KS, (lo + c) * KS, neighbor);
+        allNearby(view, l, nearTr, (hi - c) * KS, (hi + c) * KS, neighbor);
+      }
     }
   }
   return errors;
 }
+// Errors a routed tree adds beyond those of its fixed macro-access cuts.
+// A lead cut cannot move; closure repairs its facing neighbor instead.
+set<Witness> addedWindowErrors(int id, const Tree &t, const View &v) {
+  auto errors = windowErrors(id, t, v);
+  if (errors.empty() || id < 0 || id >= int(NETS.size()) || NETS[id].leadCuts.empty())
+    return errors;
+  for (auto w : windowErrors(id, Tree{}, v))
+    errors.erase(w);
+  return errors;
+}
 bool windowClean(const Patch &patch, const View &v) {
   for (auto &[id, t] : patch)
-    if (!windowErrors(id, t, v).empty())
+    if (!addedWindowErrors(id, t, v).empty())
       return false;
   return true;
 }

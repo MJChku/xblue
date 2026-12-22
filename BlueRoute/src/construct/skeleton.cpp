@@ -42,19 +42,26 @@ void Router::routeNet(int netId, bool repair) {
   bool doShove = repair;
   inRepair = repair;
   curNet = netId;
-  netTop = MAXL;
+  netTop = N.routingTop;
   beamW = repair ? repBeam : 3;
-  while (done + count(failed.begin(), failed.end(), 1) < n) {
+  vector<long long> nearest(n, LLONG_MAX);
+  int failures = 0, newTerminal = -1;
+  size_t newSegments = 0;
+  while (done + failures < n) {
     // pick nearest unconnected term (Prim)
+    bool rescan = repair || newTerminal < 0;
+    int firstPin = rescan ? 0 : newTerminal, endPin = rescan ? n : min(n, newTerminal + 1);
     int bu = -1;
     long long bd = LLONG_MAX;
     for (int u = 0; u < n; u++) {
       if (inTree[u] || failed[u])
         continue;
       const Term &T = N.terms[u];
+      if (rescan)
+        nearest[u] = LLONG_MAX;
       for (int c = 0; c < ncand(T); c++) {
         int x = termX(T, c), y = termY(T, c);
-        for (int v = 0; v < n; v++)
+        for (int v = firstPin; v < endPin; ++v)
           if (inTree[v]) {
             const Term &V = N.terms[v];
             for (int vc = 0; vc < ncand(V); vc++) {
@@ -63,13 +70,10 @@ void Router::routeNet(int netId, bool repair) {
               long long d = llabs(termX(V, vc) - x) + llabs(termY(V, vc) - y);
               if (pdOn)
                 d += (long long)(pdA * N.plT[v]) + pdL[0];
-              if (d < bd) {
-                bd = d;
-                bu = u;
-              }
+              nearest[u] = min(nearest[u], d);
             }
           }
-        for (int si = 0; si < (int)N.segs.size(); si++) {
+        for (size_t si = repair ? 0 : newSegments; si < N.segs.size(); ++si) {
           const Seg &s = N.segs[si];
           long long d;
           if (LI[s.L].vert)
@@ -78,17 +82,19 @@ void Router::routeNet(int netId, bool repair) {
             d = llabs(y - s.t) + (x < s.a ? s.a - x : x > s.b ? x - s.b : 0);
           if (pdOn)
             d += pdSegCost(N, si, x, y) + (s.L < 2 ? pdL[s.L] : 0);
-          if (d < bd) {
-            bd = d;
-            bu = u;
-          }
+          nearest[u] = min(nearest[u], d);
         }
+      }
+      if (nearest[u] < bd) {
+        bd = nearest[u];
+        bu = u;
       }
     }
     if (bu < 0)
       break;
     long long gd;
     size_t nsB = N.segs.size();
+    newSegments = nsB;
     bool okc = connect(N, netId, bu, inTree, gd);
     if (okc && pdOn)
       pdUpdate(N, bu, nsB);
@@ -115,9 +121,18 @@ void Router::routeNet(int netId, bool repair) {
         okc = clearCorridor(N, netId, bu, inTree);
     }
     if (okc) {
+      newTerminal = bu;
+      // A root with several permitted contacts loses the alternatives
+      // after its first attachment. Recompute if that changed a distance.
+      if (lastTgt.kind == 0 && ncand(N.terms[lastTgt.idx]) > 1) {
+        newTerminal = -1;
+        newSegments = 0;
+      }
       inTree[bu] = 1;
       done++;
     } else {
+      newTerminal = n;
+      ++failures;
       failed[bu] = 1;
 
       N.opens++;

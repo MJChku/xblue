@@ -3,8 +3,9 @@
 #include "brx/layout.hpp"
 struct Iv {
   int lo, hi, net;
+  bool physical = true; // false for clearance envelopes projected from fixed polygons
 };
-const int BSH = 15; // 32768 DBU bins along a track; each bin sorted by lo
+const int BSH = 12; // 4096 DBU bins along a track; each bin sorted by lo
 inline constexpr int R2C = 160, R2ADJ = 130;
 inline bool r2on = false;
 struct Occ {
@@ -71,12 +72,12 @@ struct Occ {
         continue;
       if (abs(TRK[L][tj] - t) > R2ADJ * LI[L].tp / 100)
         continue; // not a true one-pitch neighbour
-      int b0 = bi(lo - C - (1 << BSH)), b1 = bi(hi + C);
+      int b0 = bi(lo - C), b1 = bi(hi + C);
       for (int b = b0; b <= b1; b++)
         for (const Iv &iv : bins[(size_t)tj * nb + b]) {
           if (iv.lo > hi + C)
             break;
-          if (iv.net == net)
+          if (iv.net == net || !iv.physical)
             continue;
           if (iv.hi <= lo && lo - iv.hi < C)
             return false;
@@ -100,7 +101,7 @@ struct Occ {
             out.push_back(iv);
         }
   }
-  void add(int t, int lo, int hi, int net) {
+  void add(int t, int lo, int hi, int net, bool physical = true) {
     if (!onTrack(L, t)) {
       fprintf(stderr, "BAD TRACK add L%d t%d [%d,%d] net %d\n", L, t, lo, hi, net);
       abort();
@@ -108,7 +109,7 @@ struct Occ {
     int ti = trackIdx(L, t);
     for (int b = bi(lo); b <= bi(hi); b++) {
       auto &v = bins[(size_t)ti * nb + b];
-      v.insert(v.begin() + lb(v, lo), Iv{lo, hi, net});
+      v.insert(v.begin() + lb(v, lo), Iv{lo, hi, net, physical});
     }
   }
   void del(int t, int lo, int hi, int net) {
@@ -170,36 +171,137 @@ struct Occ {
 
 struct CutRec {
   int x, y, net;
+  bool provisional = false;
 };
 struct CutGrid {
-  map<int, vector<pair<int, int>>> exclusions;
+  vector<vector<pair<int, int>>> exclusions; // indexed by routing track
+  vector<vector<uint64_t>> excludedCrossings;
+  bool exclusionsSorted = false;
+  void mergeExclusions() {
+    for (auto &ranges : exclusions) {
+      sort(ranges.begin(), ranges.end());
+      size_t count = 0;
+      for (auto r : ranges) {
+        if (count && r.first <= ranges[count - 1].second)
+          ranges[count - 1].second = max(ranges[count - 1].second, r.second);
+        else
+          ranges[count++] = r;
+      }
+      ranges.resize(count);
+    }
+    // Most routing probes land on the perpendicular layer's track grid.
+    // Index dense, immutable PG exclusions at exactly those coordinates.
+    excludedCrossings.clear();
+    if (k && !exclusions.empty()) {
+      excludedCrossings.resize(exclusions.size());
+      const auto &alongTracks = TRK[k - 1];
+      for (size_t i = 0; i < exclusions.size(); ++i) {
+        if (exclusions[i].size() < 8)
+          continue;
+        auto &bits = excludedCrossings[i];
+        bits.assign((alongTracks.size() + 63) / 64, 0);
+        for (auto [lo, hi] : exclusions[i])
+          for (size_t j = lowerTrackIndex(k - 1, lo); j < alongTracks.size() && alongTracks[j] <= hi; ++j)
+            bits[j >> 6] |= uint64_t(1) << (j & 63);
+      }
+    }
+    exclusionsSorted = true;
+  }
+  vector<array<int, 4>> exclusionBoxes; // retained for off-track macro vias
   bool excluded(int x, int y) const {
+    if (exclusionBoxes.empty() && exclusions.empty())
+      return false;
+    int track = LI[k].vert ? x : y, along = LI[k].vert ? y : x;
+    if (!onTrack(k, track)) {
+      for (auto box : exclusionBoxes)
+        if (box[0] <= track && track <= box[1] && box[2] <= along && along <= box[3])
+          return true;
+      return false;
+    }
     if (exclusions.empty())
       return false;
-    auto it = exclusions.find(LI[k].vert ? x : y);
-    if (it == exclusions.end())
-      return false;
-    int a = LI[k].vert ? y : x;
-    for (auto [lo, hi] : it->second)
-      if (a >= lo && a <= hi)
+    int ti = trackIdx(k, track);
+    const auto &ranges = exclusions[ti];
+    if (exclusionsSorted) {
+      if (!excludedCrossings.empty() && !excludedCrossings[ti].empty() && onTrack(k - 1, along)) {
+        int j = trackIdx(k - 1, along);
+        return (excludedCrossings[ti][j >> 6] >> (j & 63)) & 1;
+      }
+      auto it = lower_bound(ranges.begin(), ranges.end(), along,
+                            [](const auto &r, int a) { return r.second < a; });
+      return it != ranges.end() && it->first <= along;
+    }
+    for (auto [lo, hi] : ranges)
+      if (along >= lo && along <= hi)
         return true;
     return false;
   }
   int k = 0, c = 0, s = 0, nx = 0, ny = 0, sh = 10, D = 0;
   vector<vector<CutRec>> cells;
+  // One byte per pair of crossing routing tracks. The high bit denotes an
+  // exact cut, the low bits count nearby noncoincident cuts within spacing.
+  // Saturated counts use the authoritative buckets until the next rebuild.
+  vector<unsigned char> crossingCuts;
+  int xLayer = 0, yLayer = 0;
+  int crossingState(int x, int y) const {
+    if (crossingCuts.empty() || !onTrack(xLayer, x) || !onTrack(yLayer, y))
+      return -1;
+    return crossingCuts[size_t(trackIdx(xLayer, x)) * TRK[yLayer].size() + trackIdx(yLayer, y)];
+  }
+  void updateCrossings(int x, int y, int change, bool exactPresent) {
+    if (crossingCuts.empty())
+      return;
+    const auto &xs = TRK[xLayer], &ys = TRK[yLayer];
+    // Distinct V2 cuts on crossing M2/M3 tracks are already one legal
+    // pitch apart. Off-grid cuts still use the full spacing footprint.
+    if (k == 1 && onTrack(xLayer, x) && onTrack(yLayer, y) && regularV2) {
+      auto &bits = crossingCuts[size_t(trackIdx(xLayer, x)) * ys.size() + trackIdx(yLayer, y)];
+      bits = (bits & 127) | (exactPresent ? 128 : 0);
+      return;
+    }
+    int iy0 = lowerTrackIndex(yLayer, y - D);
+    for (int ix = lowerTrackIndex(xLayer, x - D); ix < int(xs.size()) && xs[ix] <= x + D; ++ix)
+      for (int iy = iy0; iy < int(ys.size()) && ys[iy] <= y + D; ++iy) {
+        auto &bits = crossingCuts[size_t(ix) * ys.size() + iy];
+        if (xs[ix] == x && ys[iy] == y)
+          bits = (bits & 127) | (exactPresent ? 128 : 0);
+        else if ((bits & 127) != 127 && asap7::cutConflict(k, xs[ix] - x, ys[iy] - y))
+          bits += change;
+      }
+  }
+  void clearCuts() {
+    for (auto &bucket : cells)
+      bucket.clear();
+    fill(crossingCuts.begin(), crossingCuts.end(), 0);
+  }
+  bool regularV2 = false;
   void init(int k_) {
     k = k_;
+    exclusions.clear();
+    excludedCrossings.clear();
+    exclusionsSorted = false;
+    exclusionBoxes.clear();
     c = CI[k].c;
     s = CI[k].s;
-    D = c + s;
-    sh = k <= 3 ? 9 : (k <= 5 ? 10 : 11);
-    if (k == 5)
-      sh = 11;
-    if (k == 3 || k == 4)
-      sh = 10;
+    D = c + (k == 0 ? 27 * KS : s);
+    // A query spans at most two neighboring cells per dimension. Coarser
+    // buckets avoid allocating tens of millions of empty vectors on a large die.
+    sh = k <= 2 ? 10 : 11;
     nx = (DIEX >> sh) + 2;
     ny = (DIEY >> sh) + 2;
     cells.assign((size_t)nx * ny, {});
+    crossingCuts.clear();
+    if (k) {
+      xLayer = LI[k].vert ? k : k - 1;
+      yLayer = LI[k].vert ? k - 1 : k;
+      auto &xs = TRK[xLayer], &ys = TRK[yLayer];
+      size_t count = xs.size() * ys.size();
+      if (count <= size_t(128) * 1024 * 1024)
+        crossingCuts.assign(count, 0);
+      auto tooClose = [&](int a, int b) { return b - a < D; };
+      regularV2 = k == 1 && adjacent_find(xs.begin(), xs.end(), tooClose) == xs.end() &&
+                  adjacent_find(ys.begin(), ys.end(), tooClose) == ys.end();
+    }
   }
   inline bool conflict1(const CutRec &r, int x, int y) const {
     int dx = abs(r.x - x), dy = abs(r.y - y);
@@ -211,6 +313,21 @@ struct CutGrid {
   int check(int x, int y, int net) const {
     if (excluded(x, y))
       return -1;
+    int state = crossingState(x, y);
+    if (state >= 0 && (state & 127) != 127) {
+      if (state & 127)
+        return -1;
+      if (!state)
+        return 0;
+      int result = 0;
+      for (const auto &r : cells[size_t(x >> sh) * ny + (y >> sh)])
+        if (r.x == x && r.y == y) {
+          if (r.net != net)
+            return -1;
+          result |= !r.provisional;
+        }
+      return result;
+    }
     int i0 = max(0, (x - D) >> sh), i1 = min(nx - 1, (x + D) >> sh);
     int j0 = max(0, (y - D) >> sh), j1 = min(ny - 1, (y + D) >> sh);
     int res = 0;
@@ -220,19 +337,27 @@ struct CutGrid {
           if (r.x == x && r.y == y) {
             if (r.net != net)
               return -1;
-            res = 1;
+            if (!r.provisional)
+              res = 1;
           } else if (conflict1(r, x, y))
             return -1;
         }
     return res;
   }
-  void add(int x, int y, int net) { cells[(size_t)(x >> sh) * ny + (y >> sh)].push_back({x, y, net}); }
-  void del(int x, int y, int net) {
+  void add(int x, int y, int net, bool provisional = false) {
+    cells[(size_t)(x >> sh) * ny + (y >> sh)].push_back({x, y, net, provisional});
+    updateCrossings(x, y, 1, true);
+  }
+  void del(int x, int y, int net, bool provisional = false) {
     auto &v = cells[(size_t)(x >> sh) * ny + (y >> sh)];
     for (size_t i = 0; i < v.size(); i++)
-      if (v[i].x == x && v[i].y == y && v[i].net == net) {
+      if (v[i].x == x && v[i].y == y && v[i].net == net && v[i].provisional == provisional) {
         v[i] = v.back();
         v.pop_back();
+        if (!crossingCuts.empty()) {
+          bool present = any_of(v.begin(), v.end(), [&](CutRec r) { return r.x == x && r.y == y; });
+          updateCrossings(x, y, -1, present);
+        }
         return;
       }
   }
