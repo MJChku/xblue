@@ -13,7 +13,13 @@ class Reader {
   void next();
 
 public:
-  Reader(const string &source, string file) : text(source), path(std::move(file)) { next(); }
+  Reader(const string &source, string file, size_t offset = 0)
+      : text(source), path(std::move(file)), cursor(offset) {
+    next();
+  }
+  const string &source() const { return text; }
+  const string &file() const { return path; }
+  void resumeAt(size_t offset);
   std::string_view peek() const { return token; }
   size_t position() const { return start; }
   bool eof() const { return start == text.size(); }

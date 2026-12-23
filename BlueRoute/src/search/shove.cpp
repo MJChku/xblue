@@ -31,6 +31,16 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
   Net &B = NETS[Bid];
   if (!critShoveOK && B.crit)
     return false; // clock/enable/critical nets are not shoved (until the last repair passes)
+  // A push from a nested shove can come back to a net whose outer frame
+  // holds indices into its runs (si, ps). That call must not merge: the
+  // merge reorders and shortens B.segs, and the outer frame would then move
+  // a run it no longer indexes while the occupancy moves with it.
+  const bool reentered = find(shoving.begin(), shoving.end(), Bid) != shoving.end();
+  shoving.push_back(Bid);
+  struct Frame {
+    vector<int> &nets;
+    ~Frame() { nets.pop_back(); }
+  } frame{shoving};
   {
     // collinear own segments overlapping this one (Steiner overlaps): merge them into one first
     bool again = true;
@@ -44,6 +54,8 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
         Seg q = B.segs[j];
         if (q.L != a.L || q.t != a.t || q.a > a.b + 2 * pd || q.b < a.a - 2 * pd)
           continue;
+        if (reentered)
+          return false;
         int na = min(a.a, q.a), nb = max(a.b, q.b);
         OCC[a.L].del(a.t, a.a - pd, a.b + pd, Bid);
         OCC[a.L].del(q.t, q.a - pd, q.b + pd, Bid);
@@ -290,8 +302,20 @@ bool Router::clearRegion(int netId, int L, int t, int lo, int hi) {
     if (si < 0) {
       return false; // a pin reservation or an obstacle
     }
+    const Seg blocker = B.segs[si];
     bool ok = shoveSeg(iv.net, si, f, crStep, 0, shoveDepth + crDepthAdd);
     if (!ok) {
+      // A failed shove may still have merged collinear runs into the blocker,
+      // which reorders B.segs (and may drop index si): the blocker is now the
+      // run on its track that covers it.
+      si = -1;
+      for (int j = 0; j < (int)B.segs.size() && si < 0; j++) {
+        const Seg &q = B.segs[j];
+        if (q.L == L && q.t == t && q.a <= blocker.a && blocker.b <= q.b)
+          si = j;
+      }
+      if (si < 0)
+        return false;
       // retract: pull the blocker's end away by shoving the perpendicular wire at that end
       Seg bs = B.segs[si];
       bool above = bs.a > (lo + hi) / 2; // blocker lies beyond the region's upper side
@@ -299,14 +323,20 @@ bool Router::clearRegion(int netId, int L, int t, int lo, int hi) {
       int dir = above ? 1 : -1;
       bool vert = LI[L].vert;
       int vx = vert ? t : endA, vy = vert ? endA : t;
+      // The blocker lies on L, so the layer test excludes it. A failed shove
+      // may merge runs and move the last one into a slot already scanned:
+      // then scan again. Each restart follows a merge, so the count shrinks.
       for (int j = 0; j < (int)B.segs.size() && !ok; j++) {
         const Seg &q = B.segs[j];
-        if (j == si || (q.L != L - 1 && q.L != L + 1) || q.t != endA)
+        if ((q.L != L - 1 && q.L != L + 1) || q.t != endA)
           continue;
         int qa = LI[q.L].vert ? vy : vx;
         if (qa < q.a || qa > q.b)
           continue;
+        const size_t count = B.segs.size();
         ok = shoveSeg(iv.net, j, f, crStep, dir, shoveDepth + crDepthAdd);
+        if (!ok && B.segs.size() < count)
+          j = -1;
       }
     }
     if (!ok)

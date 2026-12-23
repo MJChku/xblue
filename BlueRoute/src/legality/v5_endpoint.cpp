@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/physical.hpp"
 #include "brx/window_rules.hpp"
+#include "brx/closure_region.hpp"
 
 namespace brx {
 namespace {
@@ -31,7 +32,40 @@ enum class EndResult {
 };
 constexpr const char *endNames[] = {"fitted",   "die",    "shared-wire", "cut",          "lead",  "pin",
                                     "occupied", "corner", "worker",      "connectivity", "no-run"};
-EndResult fitEnd(int id, Net &net, int cutIndex, Seg &run, bool left, const Patch &neighbors) {
+// A flush fit changes just one M6 wire and the top plate of its cut.
+// Once the net has passed the emitted-geometry connectivity check, keep
+// its certificate when every old contact still meets the fitted wire.
+bool retainsContacts(const Net &net, const Seg &before, const Seg &run, Via oldCut, int cutIndex) {
+  if (!net.leads.empty() || !net.accessLandings.empty() || before.a == before.b || run.a == run.b ||
+      before.a % KS || before.b % KS || before.t % KS)
+    return false;
+  const int pad = LI[m6].pad / KS;
+  int oldLo = before.a / KS - pad, oldHi = before.b / KS + pad, lo = run.a / KS - pad, hi = run.b / KS + pad;
+  auto enclosed = [](pair<int, int> plate, int low, int high) {
+    return low <= plate.first && plate.second <= high;
+  };
+  if (!enclosed(upperSpan(oldCut), oldLo, oldHi) || !enclosed(upperSpan(net.vias[cutIndex]), lo, hi))
+    return false;
+  // Avoid any run that could merge with the emitted polygon, or touch it
+  // across tracks. Its effective endpoints would require the full union.
+  for (const auto &s : net.segs)
+    if (&s != &run && s.L == m6 && abs(s.t / KS - run.t / KS) <= 2 * asap7::halfWidthNm[m6] &&
+        s.a - LI[m6].pad < max(hi, oldHi) * KS + LI[m6].S &&
+        s.b + LI[m6].pad > min(lo, oldLo) * KS - LI[m6].S)
+      return false;
+  for (const auto *cuts : {&net.vias, &net.leadCuts})
+    for (const auto &v : *cuts) {
+      if (&v == &net.vias[cutIndex] || (v.k != m6 && v.k != m6 + 1) ||
+          abs(v.x / KS - run.t / KS) > 2 * asap7::halfWidthNm[m6])
+        continue;
+      auto [a, b] = upperSpan(v);
+      if (a <= oldHi && b >= oldLo && (a > hi || b < lo))
+        return false;
+    }
+  // fitEnd checked every touching M6 terminal rectangle before this call.
+  return true;
+}
+EndResult fitEnd(int id, Net &net, int cutIndex, Seg &run, bool left, const Patch &neighbors, bool &joined) {
   auto &cut = net.vias[cutIndex];
   const int x = cut.y / KS, row = run.t / KS, pad = LI[m6].pad / KS;
   int lo = (run.a - LI[m6].pad) / KS, hi = (run.b + LI[m6].pad) / KS;
@@ -88,6 +122,7 @@ EndResult fitEnd(int id, Net &net, int cutIndex, Seg &run, bool left, const Patc
     }
   }
   Seg before = run;
+  Via oldCut = cut;
   run.a = (lo + pad) * KS;
   run.b = (hi - pad) * KS;
   cut.form = left ? ViaForm::leftM6 : ViaForm::rightM6;
@@ -101,14 +136,18 @@ EndResult fitEnd(int id, Net &net, int cutIndex, Seg &run, bool left, const Patc
     View view{neighbors, proposed};
     windowSafe = addedWindowErrors(id, proposed.at(id), view).empty();
   }
-  if (!windowSafe || !supportsPrivateLandings(net, net.segs) || !terminalsJoined(id, net)) {
+  if (!windowSafe || !supportsPrivateLandings(net, net.segs) ||
+      (!(joined && retainsContacts(net, before, run, oldCut, cutIndex)) && !terminalsJoined(id, net))) {
     run = before;
     cut.form = ViaForm::standard;
+    if (oldCut.form != ViaForm::standard)
+      joined = false;
     return windowSafe ? EndResult::disconnected : EndResult::worker;
   }
+  joined = true;
   return EndResult::fitted;
 }
-bool fitLanding(int id, Net &n, int i, const Patch &neighbors, EndResult *reason = nullptr) {
+bool fitLanding(int id, Net &n, int i, const Patch &neighbors, bool &joined, EndResult *reason = nullptr) {
   if (reason)
     *reason = EndResult::noRun;
   const Via c = n.vias[i];
@@ -116,8 +155,8 @@ bool fitLanding(int id, Net &n, int i, const Patch &neighbors, EndResult *reason
     if (s.L != m6 || s.t != c.x || c.y < s.a - LI[m6].pad || c.y > s.b + LI[m6].pad)
       continue;
     bool left = c.y - s.a <= s.b - c.y;
-    auto first = fitEnd(id, n, i, s, left, neighbors);
-    if (first != EndResult::fitted && fitEnd(id, n, i, s, !left, neighbors) != EndResult::fitted) {
+    auto first = fitEnd(id, n, i, s, left, neighbors, joined);
+    if (first != EndResult::fitted && fitEnd(id, n, i, s, !left, neighbors, joined) != EndResult::fitted) {
       if (reason)
         *reason = first;
       return false;
@@ -151,59 +190,104 @@ Net finalNet(int id, const Tree &t) {
 vector<Via> blockedLandings(int id, const Tree &t, const Patch &neighbors) {
   Net n = finalNet(id, t);
   vector<Via> blocked;
+  bool joined = false;
   for (int i = 0; i < int(n.vias.size()); ++i)
-    if (n.vias[i].k == m6 && !fitLanding(id, n, i, neighbors))
+    if (n.vias[i].k == m6 && !fitLanding(id, n, i, neighbors, joined))
       blocked.push_back(n.vias[i]);
   return blocked;
 }
 void fitV5Ends() {
   int fitted = 0, remaining = 0;
   map<EndResult, int> reasons;
-  for (int id = 0; id < int(NETS.size()); ++id) {
-    const auto &tree = layouts[id];
-    auto &privateCuts = NETS[id].leadCuts;
+  auto hasV5 = [](int id) {
     auto v5 = [](Via c) { return c.k == m6; };
-    if (none_of(tree.cuts.begin(), tree.cuts.end(), v5) &&
-        none_of(privateCuts.begin(), privateCuts.end(), v5))
-      continue;
-    // The board already contains the final landings of earlier nets.
-    Net n = finalNet(id, tree);
-    vector<Via> blocked;
-    int count = 0;
-    for (int i = 0; i < int(n.vias.size()); ++i)
-      if (n.vias[i].k == m6) {
-        if (fitLanding(id, n, i, {}))
-          ++count;
-        else
-          blocked.push_back(n.vias[i]);
-      }
-    if (!blocked.empty()) {
-      shiftBlockedLandings(id, move(blocked));
-      n = finalNet(id, tree);
-      count = 0;
-      for (int i = 0; i < int(n.vias.size()); ++i)
-        if (n.vias[i].k == m6) {
-          EndResult reason;
-          if (fitLanding(id, n, i, {}, &reason))
-            ++count;
-          else {
-            ++remaining;
-            if (++reasons[reason] == 1)
-              cerr << "[V5 example] " << endNames[static_cast<int>(reason)] << " " << n.name << " at "
-                   << n.vias[i].y / KS << " " << n.vias[i].x / KS << "\n";
-          }
+    return any_of(layouts[id].cuts.begin(), layouts[id].cuts.end(), v5) ||
+           any_of(NETS[id].leadCuts.begin(), NETS[id].leadCuts.end(), v5);
+  };
+  ClosureChanges changes;
+  constexpr int batch = 128;
+  for (int first = 0; first < int(layouts.size());) {
+    vector<int> ids;
+    int end = first;
+    while (end < int(layouts.size()) && ids.size() < batch) {
+      if (hasV5(end))
+        ids.push_back(end);
+      ++end;
+    }
+    int size = ids.size();
+    struct Fit {
+      Net net;
+      vector<Via> blocked;
+      int count = 0;
+    };
+    auto fit = [&](int id) {
+      Fit f{finalNet(id, layouts[id])};
+      bool joined = false;
+      for (int i = 0; i < int(f.net.vias.size()); ++i)
+        if (f.net.vias[i].k == m6) {
+          if (fitLanding(id, f.net, i, {}, joined))
+            ++f.count;
+          else
+            f.blocked.push_back(f.net.vias[i]);
         }
+      return f;
+    };
+    vector<Fit> proposals(size);
+    vector<unsigned> revision(size);
+    unsigned snapshot = changes.generation;
+#pragma omp parallel for schedule(dynamic, 1) if (size >= 8)
+    for (int j = 0; j < size; ++j) {
+      int id = ids[j];
+      revision[j] = versions[id];
+      proposals[j] = fit(id);
     }
-    fitted += count;
-    if (count) {
-      size_t j = tree.cuts.size();
-      for (auto &v : privateCuts)
-        if (v.k == m6)
-          v.form = n.vias.at(j++).form;
-      n.vias.resize(tree.cuts.size());
-      Tree complete{move(n.segs), move(n.vias), tree.pins};
-      publish({{id, move(complete)}});
+    int sampled = 0;
+    for (int id = first; id < end; ++id) {
+      bool cached = sampled < size && ids[sampled] == id;
+      // An earlier blocked-landing repair can introduce the first V5 on a
+      // later net. Visit it in net order even if the snapshot had none.
+      if (!cached && (snapshot == changes.generation || !hasV5(id)))
+        continue;
+      const auto &tree = layouts[id];
+      auto &privateCuts = NETS[id].leadCuts;
+      Fit fresh;
+      Fit &f = cached ? proposals[sampled] : fresh;
+      if (!cached || versions[id] != revision[sampled] ||
+          (snapshot != changes.generation && changes.stale(ClosureBox(id, tree), snapshot)))
+        f = fit(id);
+      if (cached)
+        ++sampled;
+      auto &[n, blocked, count] = f;
+      if (!blocked.empty()) {
+        shiftBlockedLandings(id, move(blocked));
+        n = finalNet(id, tree);
+        count = 0;
+        bool joined = false;
+        for (int i = 0; i < int(n.vias.size()); ++i)
+          if (n.vias[i].k == m6) {
+            EndResult reason;
+            if (fitLanding(id, n, i, {}, joined, &reason))
+              ++count;
+            else {
+              ++remaining;
+              if (++reasons[reason] == 1)
+                cerr << "[V5 example] " << endNames[static_cast<int>(reason)] << " " << n.name << " at "
+                     << n.vias[i].y / KS << " " << n.vias[i].x / KS << "\n";
+            }
+          }
+      }
+      fitted += count;
+      if (count) {
+        size_t j = tree.cuts.size();
+        for (auto &v : privateCuts)
+          if (v.k == m6)
+            v.form = n.vias.at(j++).form;
+        n.vias.resize(tree.cuts.size());
+        Tree complete{move(n.segs), move(n.vias), tree.pins};
+        publish({{id, move(complete)}});
+      }
     }
+    first = end;
   }
   for (auto [reason, count] : reasons)
     cerr << "[V5 obstacle] " << endNames[static_cast<int>(reason)] << " " << count << "\n";

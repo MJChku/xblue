@@ -19,6 +19,9 @@ struct Router {
   // move segment si of net Bid to a nearby parallel track; its perpendicular neighbours stretch
   int findSeg(int Bid, int L, int t, int lo, int hi);
   bool shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly = 0, int depth = 0);
+  // Nets with a shoveSeg frame in progress, outermost first. A nested push
+  // can reach one of them again while that frame holds indices into its runs.
+  vector<int> shoving;
   // push every other-net wire out of the region (L, t, [lo, hi])
   bool clearRegion(int netId, int L, int t, int lo, int hi);
   // open an escape for a pin access point: M2 stub to row r, then M3 room on row r towards one side
@@ -122,4 +125,5 @@ struct Router {
 };
 
 bool joinComponents(int id, bool diagnose);
+void completeOpenNets(const vector<int> &order);
 void completeGeometry(const vector<int> &order);

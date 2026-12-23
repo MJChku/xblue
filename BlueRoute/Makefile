@@ -72,7 +72,7 @@ test-deck: test-access-drc
 test: test-escape
 test-escape: build/test_escape
 	./build/test_escape
-build/test_escape: tests/flow/escape_validation.cpp include/brx/occupancy.hpp include/brx/asap7/cut_spacing.hpp include/brx/asap7/parallel_overlap.hpp
+build/test_escape: tests/flow/escape_validation.cpp include/brx/occupancy.hpp include/brx/bucket_grid.hpp include/brx/asap7/cut_spacing.hpp include/brx/asap7/parallel_overlap.hpp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $< -o $@
 
 .PHONY: test-interval
@@ -119,3 +119,49 @@ test-v5-macro: brx
 test: test-macro-lead-gap
 test-macro-lead-gap: brx
 	PYTHONDONTWRITEBYTECODE=1 python3 tests/flow/macro_lead_gap.py
+
+test: test-route-windows
+.PHONY: test-route-windows
+test-route-windows: build/test_route_windows
+	./build/test_route_windows
+build/test_route_windows: tests/flow/route_windows.cpp include/brx/route_windows.hpp include/brx/tech.hpp
+	@mkdir -p $(@D) $(TMPDIR)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $< -o $@
+
+# A twig steps only when no higher-priority twig stepping in the same sweep
+# claims a cell of its window (cva6 _073790_ lost its pins to neighbors).
+test: test-twig-batches
+.PHONY: test-twig-batches
+test-twig-batches: build/test_twig_batches
+	./build/test_twig_batches
+build/test_twig_batches: tests/flow/twig_batches.cpp include/brx/twig_batches.hpp include/brx/tech.hpp
+	@mkdir -p $(@D) $(TMPDIR)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $< -o $@
+
+# A chain of window forks must not nest OpenMP tasks on one thread's stack.
+test: test-route-window-depth
+.PHONY: test-route-window-depth
+test-route-window-depth: build/test_route_window_depth
+	./build/test_route_window_depth
+build/test_route_window_depth: tests/flow/route_window_depth.cpp include/brx/route_windows.hpp include/brx/tech.hpp
+	@mkdir -p $(@D) $(TMPDIR)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $< -o $@
+
+# A nested push back onto the net a shove is moving must keep that net's
+# run indices: sky130hd jpeg lost an occupancy entry and shorted on met2.
+.PHONY: test-shove
+test: test-shove
+test-shove: build/test_shove
+	./build/test_shove
+build/test_shove: tests/flow/shove_reentry.cpp $(filter-out build/main.o,$(objects))
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $^ -o $@
+
+# A failed retract that merges runs must rescan: the last run moves into a
+# slot clearRegion has already passed.
+.PHONY: test-retract
+test: test-retract
+test-retract: build/test_retract
+	./build/test_retract
+build/test_retract: tests/flow/shove_retract.cpp $(filter-out build/main.o,$(objects))
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fopenmp $^ -o $@
+

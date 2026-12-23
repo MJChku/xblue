@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/io/reader.hpp"
 #include <limits>
+#include <algorithm>
+#include <omp.h>
 
 namespace brx::io {
 namespace {
@@ -29,7 +31,7 @@ Component readCell(Reader &r) {
     r.error("unplaced component " + c.name);
   return c;
 }
-void net(Reader &r, Design &d) {
+Signal readNet(Reader &r) {
   Signal n;
   n.name = r.take();
   while (r.accept("(")) {
@@ -57,7 +59,46 @@ void net(Reader &r, Design &d) {
   }
   n.semicolon = r.position();
   r.expect(";");
-  d.nets.push_back(std::move(n));
+  return n;
+}
+// Most placed DEFs have many independent component and signal records.
+// Raw semicolons provide candidate block boundaries. The grammar checks
+// the record count and ending token of every block before publishing it.
+template <class T, class Parse> bool readRecords(Reader &r, int count, vector<T> &out, Parse parse) {
+  constexpr int chunk = 2048;
+  if (count < 2 * chunk || omp_get_max_threads() == 1)
+    return false;
+  const auto &text = r.source();
+  size_t pos = r.position();
+  vector<size_t> starts{pos};
+  for (int i = 1; i <= count; ++i) {
+    pos = text.find(';', pos);
+    if (pos == string::npos)
+      return false;
+    ++pos;
+    if (i % chunk == 0 || i == count)
+      starts.push_back(pos);
+  }
+  vector<T> records(count);
+  vector<char> valid(starts.size() - 1);
+#pragma omp parallel for schedule(dynamic, 1)
+  for (size_t b = 0; b < valid.size(); ++b)
+    try {
+      Reader part(text, r.file(), starts[b]);
+      for (size_t i = b * chunk; i < std::min<size_t>(count, (b + 1) * chunk); ++i) {
+        part.expect("-");
+        records[i] = parse(part);
+      }
+      Reader next(text, r.file(), starts[b + 1]);
+      valid[b] = part.position() == next.position();
+    } catch (const std::runtime_error &) {
+      // Escaped or quoted semicolon, or invalid input. Retry with line numbers.
+    }
+  if (!std::all_of(valid.begin(), valid.end(), [](char v) { return v; }))
+    return false;
+  out = std::move(records);
+  r.resumeAt(pos);
+  return true;
 }
 void grid(Reader &r, Design &d, bool global) {
   string axis = r.take();
@@ -161,14 +202,16 @@ Design readDef(const string &path, const Library &lib) {
     r.expect(";");
     if (count < 0)
       r.error("negative " + key + " count");
-    for (int i = 0; i < count; ++i) {
+    bool parsed = (key == "COMPONENTS" && readRecords(r, count, d.cells, readCell)) ||
+                  (key == "NETS" && readRecords(r, count, d.nets, readNet));
+    for (int i = 0; !parsed && i < count; ++i) {
       r.expect("-");
       if (key == "COMPONENTS")
         d.cells.push_back(readCell(r));
       else if (key == "PINS")
         readPort(r, d);
       else if (key == "NETS")
-        net(r, d);
+        d.nets.push_back(readNet(r));
       else if (key == "SPECIALNETS")
         readSpecial(r, d, lib);
       else if (key == "VIAS")
