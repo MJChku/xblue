@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+# Build each translation unit separately. Train with a representative pin-only input.
+set -euo pipefail
+if (( $# != 2 )); then
+    echo "usage: tools/build-profiled INPUT.json PROFILE.cfg" >&2
+    exit 2
+fi
+case_file=$(realpath "$1")
+profile=$(realpath "$2")
+cd "$(dirname "$0")/.."
+build=${BUILD:-build-pgo}
+mkdir -p "$build"
+scratch=$(mktemp -d "$(realpath "$build")/training.XXXXXX")
+trap 'rm -rf -- "$scratch"' EXIT
+flags="-O3 -flto=4 -march=native -std=c++17 -ffp-contract=off -fopenmp"
+compile() {
+    make -B -j16 BUILD="$build" CXXFLAGS="$flags $1" LDFLAGS="-flto=4 $1" "$build/router"
+}
+compile "-fprofile-generate=$scratch -fprofile-update=single"
+# Profile files contain whitespace-delimited router/placement assignments.
+parameters=()
+while read -ra words; do parameters+=("${words[@]}"); done < "$profile"
+env "${parameters[@]}" THREADS=1 K=1 REPAIRWAVE=1 ATTACHWAVE=1 TWIGTASKS=1 RIBBONDP=1 EXTENDWAVE=1 BOUNDEDWAVE=1 \
+    SEED="${PGO_SEED:-1}" WORKPCT=24 RS_SWEEPS=1 RS_EXTRA=0 TAILWORK=0 \
+    /usr/bin/time -f 'training resources %e %U %S %M' \
+    "$build/router" "$case_file" "$scratch/training.json"
+if [[ -n "${PGO_TRAIN_LAYOUT:-}" ]]; then cp "$scratch/training.json" "$PGO_TRAIN_LAYOUT"; fi
+compile "-fprofile-use=$scratch -fprofile-correction"

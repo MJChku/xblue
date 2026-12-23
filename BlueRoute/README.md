@@ -139,3 +139,5 @@ src/search/    pattern, line, layer-path and shove searches
 src/io/        native LEF (tech, cells) and DEF readers, DEF writer
 tests/         unit tests and rule probes
 ```
+
+`M3D/` holds the grid router that brx's construction and refinement moves came from, built for the M3D routing benchmark (vertex-disjoint delay-minimizing trees on a 3D grid). It is standalone and has its own build. See [M3D/README.md](M3D/README.md).
