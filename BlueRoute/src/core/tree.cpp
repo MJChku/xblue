@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
-#include "brx/nearby.hpp"
+#include "brx/refinement.hpp"
 
 namespace brx {
 vector<Seg> mergeRuns(vector<Seg> runs) {
@@ -71,9 +71,13 @@ bool connected(int id, const Tree &t) {
       i = parent[i] = parent[parent[i]];
     return i;
   };
-  bool sorted = searchByTrack(t.runs);
   auto findRun = [&](int l, int track, int a) {
-    return findOnTrack(t.runs, sorted, l, track, [&](Seg s) { return contains(s, a); });
+    for (size_t i = 0; i < t.runs.size(); ++i) {
+      auto s = t.runs[i];
+      if (s.L == l && s.t == track && contains(s, a))
+        return int(i);
+    }
+    return -1;
   };
   for (auto v : t.cuts) {
     int i = findRun(v.k, cross(v.k, v), along(v.k, v));

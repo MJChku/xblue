@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/constructor.hpp"
 #include "brx/polygon_fit.hpp"
-#include "brx/route_windows.hpp"
 
 namespace {
 using Endpoint = pair<int, int>;
@@ -13,13 +12,24 @@ struct AccessBox {
     y0 = min(y0, y);
     y1 = max(y1, y);
   }
+  void span(Seg s, int lo, int hi) {
+    if (LI[s.L].vert) {
+      point(s.t, lo);
+      point(s.t, hi);
+    } else {
+      point(lo, s.t);
+      point(hi, s.t);
+    }
+  }
 };
 struct Escape {
   Cand pin;
   int column = -1;
   array<Seg, 2> runs;
 };
-bool fitAccess(int id, Cand pin, int radius, Escape &escape, const AccessBox *box, bool &outside) {
+bool fitAccess(int id, Cand pin, int radius, Escape &escape, AccessBox *reads) {
+  if (reads)
+    reads->point(pin.x, pin.y);
   if (pin.via != 2 && CUT[0].check(pin.x, pin.y, id) < 0)
     return false;
   vector<int> tracks;
@@ -33,6 +43,8 @@ bool fitAccess(int id, Cand pin, int radius, Escape &escape, const AccessBox *bo
   auto &tree = proposal[id];
   brx::View view{empty, proposal, true};
   for (int tr : tracks) {
+    if (reads)
+      reads->point(pin.x, tr);
     if (CUT[1].check(pin.x, tr, id) < 0)
       continue;
     tree.cuts = {{1, pin.x, tr}};
@@ -42,14 +54,9 @@ bool fitAccess(int id, Cand pin, int radius, Escape &escape, const AccessBox *bo
     bool ok = true;
     for (auto &s : tree.runs) {
       pair<int, int> span{s.a - LI[s.L].pad, s.b + LI[s.L].pad};
-      pair<int, int> limits;
-      if (box)
-        limits = LI[s.L].vert ? pair{box->y0, box->y1} : pair{box->x0, box->x1};
-      ok = brx::fitPolygon(id, s, view, true, box ? &span : nullptr, box ? &limits : nullptr);
-      if (box && (span.first < limits.first || span.second > limits.second)) {
-        outside = true;
-        return false;
-      }
+      ok = brx::fitPolygon(id, s, view, true, reads ? &span : nullptr);
+      if (reads)
+        reads->span(s, span.first, span.second);
       if (!ok || !OCC[s.L].isFree(s.t, s.a - LI[s.L].pad, s.b + LI[s.L].pad, id)) {
         ok = false;
         break;
@@ -62,12 +69,11 @@ bool fitAccess(int id, Cand pin, int radius, Escape &escape, const AccessBox *bo
   }
   return false;
 }
-Escape proposeAccess(Endpoint e, const AccessBox *box = nullptr) {
+Escape proposeAccess(Endpoint e, AccessBox *reads = nullptr) {
   Escape choice{};
-  bool outside = false;
   for (int radius : {2, 4, 8})
     for (auto a : NETS[e.first].terms[e.second].refineAccess)
-      if (fitAccess(e.first, a, radius, choice, box, outside) || outside)
+      if (fitAccess(e.first, a, radius, choice, reads))
         return choice;
   return choice;
 }
@@ -121,7 +127,7 @@ struct SavedAccess {
   }
   void restore() {
     auto &t = NETS[e.first].terms[e.second];
-    t.acc.assign(1, pin);
+    t.acc = {pin};
     t.resv = claims;
     t.escapeColumn = column;
     CUT[1].add(pin.x, column, e.first, true);
@@ -200,61 +206,59 @@ void assignAccess() {
     }
   r2on = true;
   vector<Endpoint> assigned;
-  constexpr size_t batch = 16384;
+  constexpr int shift = 12, batch = 512;
+  int ny = (DIEY >> shift) + 1;
+  vector<unsigned> dirty(size_t((DIEX >> shift) + 1) * ny);
+  unsigned epoch = 0;
+  // A query can inspect the adjacent track, end-spacing halo and the
+  // complete edge bucket of an interval scan. Track every attempted fit,
+  // including rejected candidates and transient extensions.
+  int guard = (1 << BSH) + max({4096, 2 * LI[0].tp, 2 * LI[1].tp});
+  auto cells = [&](AccessBox box, int margin, auto visit) {
+    if (box.x0 > box.x1)
+      return false;
+    int x0 = max(0, box.x0 - margin) >> shift, x1 = min(DIEX, box.x1 + margin) >> shift;
+    int y0 = max(0, box.y0 - margin) >> shift, y1 = min(DIEY, box.y1 + margin) >> shift;
+    for (int x = x0; x <= x1; ++x)
+      for (int y = y0; y <= y1; ++y)
+        if (visit(dirty[size_t(x) * ny + y]))
+          return true;
+    return false;
+  };
   for (const auto &group : byCount)
     for (size_t first = 0; first < group.size(); first += batch) {
-      int count = min(batch, group.size() - first);
-      vector<AccessBox> boxes(count);
-      vector<char> installed(count);
-      vector<vector<Cand>> previous(count);
-      auto bounds = [&](int j) {
-        auto [id, u] = group[first + j];
-        auto &b = boxes[j];
-        for (auto a : NETS[id].terms[u].refineAccess)
-          b.point(a.x, a.y);
-        if (b.x0 > b.x1)
-          b.point(0, 0);
-        // Allow every trial column, plus headroom for min-area extensions.
-        int reach = 8 * LI[1].tp + 4096;
-        b.x0 -= 4096;
-        b.x1 += 4096;
-        b.y0 -= reach;
-        b.y1 += reach;
-        auto read = b;
-        // Immutable private lead cuts are also inspected by the worker rule.
-        for (auto v : NETS[id].leadCuts)
-          read.point(v.x, v.y);
-        const int guard = (1 << BSH) + max(4096, int(13LL * max(LI[0].tp, LI[1].tp) / 10));
-        return array<int, 4>{read.x0 - guard, read.y0 - guard, read.x1 + guard, read.y1 + guard};
-      };
-      if (count >= 64 && omp_get_max_threads() > 1) {
-        routeWindows<16>(count, omp_get_max_threads(), bounds, [&](int j) {
-          auto e = group[first + j];
-          auto choice = proposeAccess(e, &boxes[j]);
-          if (choice.column < 0)
-            return;
-          previous[j].swap(NETS[e.first].terms[e.second].acc);
-          installAccess(e, choice);
-          installed[j] = 1;
-        });
-        if (all_of(installed.begin(), installed.end(), [](char v) { return v; })) {
-          assigned.insert(assigned.end(), group.begin() + first, group.begin() + first + count);
-          continue;
-        }
-        // A rare unbounded fit or pin exchange needs the complete board.
-        // Restore this block, then execute it in input order.
-        for (int j = count; j-- > 0;)
-          if (installed[j]) {
-            auto e = group[first + j];
-            releaseAccess(e);
-            NETS[e.first].terms[e.second].acc.swap(previous[j]);
-          }
+      int count = min<size_t>(batch, group.size() - first);
+      array<Escape, batch> proposals;
+      array<AccessBox, batch> reads;
+      bool speculate = count >= 64 && omp_get_max_threads() > 1;
+      if (speculate) {
+#pragma omp parallel for schedule(static)
+        for (int j = 0; j < count; ++j)
+          proposals[j] = proposeAccess(group[first + j], &reads[j]);
       }
+      ++epoch;
       for (int j = 0; j < count; ++j) {
         auto e = group[first + j];
-        if (!selectAccess(e) && !exchangeAccess(e, assigned))
-          throw runtime_error("cannot reserve a legal M2 stub and M3 landing on " + NETS[e.first].name +
-                              ", terminal " + to_string(e.second));
+        bool stale = !speculate || cells(reads[j], guard, [&](unsigned mark) { return mark == epoch; });
+        auto choice = stale ? proposeAccess(e) : proposals[j];
+        if (choice.column >= 0) {
+          installAccess(e, choice);
+          if (speculate) {
+            AccessBox written;
+            for (auto s : choice.runs)
+              written.span(s, s.a - LI[s.L].pad, s.b + LI[s.L].pad);
+            written.point(choice.pin.x, choice.pin.y - LI[0].pad);
+            written.point(choice.pin.x, choice.pin.y + LI[0].pad);
+            written.point(choice.pin.x, choice.column);
+            cells(written, 0, [&](unsigned &mark) { mark = epoch; return false; });
+          }
+        } else {
+          if (!exchangeAccess(e, assigned))
+            throw runtime_error("cannot reserve a legal M2 stub and M3 landing on " + NETS[e.first].name +
+                                ", terminal " + to_string(e.second));
+          // Exchanges may also move a previously assigned terminal.
+          speculate = false;
+        }
         assigned.push_back(e);
       }
     }

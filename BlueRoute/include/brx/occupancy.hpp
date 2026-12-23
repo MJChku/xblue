@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #pragma once
 #include "brx/layout.hpp"
-#include "brx/bucket_grid.hpp"
 struct Iv {
   int lo, hi, net;
   bool physical = true; // false for clearance envelopes projected from fixed polygons
@@ -11,7 +10,7 @@ inline constexpr int R2C = 160, R2ADJ = 130;
 inline bool r2on = false;
 struct Occ {
   int L = 0, S = 0, nb = 0, tn = 0;
-  BucketGrid<Iv> bins;
+  vector<vector<Iv>> bins;
   // Imported wide/irregular shapes may project over fixed pins of other owners.
   bool overlappingFixed = false;
   void init(int L_, int alongMax) {
@@ -20,7 +19,7 @@ struct Occ {
     S = LI[L].S;
     tn = LI[L].tn;
     nb = (alongMax >> BSH) + 2;
-    bins.reset((size_t)tn * nb);
+    bins.assign((size_t)tn * nb, {});
   }
   inline int bi(int a) const {
     a >>= BSH;
@@ -109,14 +108,14 @@ struct Occ {
     }
     int ti = trackIdx(L, t);
     for (int b = bi(lo); b <= bi(hi); b++) {
-      auto &v = bins.write((size_t)ti * nb + b);
+      auto &v = bins[(size_t)ti * nb + b];
       v.insert(v.begin() + lb(v, lo), Iv{lo, hi, net, physical});
     }
   }
   void del(int t, int lo, int hi, int net) {
     int ti = trackIdx(L, t);
     for (int b = bi(lo); b <= bi(hi); b++) {
-      auto &v = bins.write((size_t)ti * nb + b);
+      auto &v = bins[(size_t)ti * nb + b];
       for (size_t i = lb(v, lo); i < v.size() && v[i].lo == lo; i++)
         if (v[i].hi == hi && v[i].net == net) {
           v.erase(v.begin() + i);
@@ -247,7 +246,7 @@ struct CutGrid {
     return false;
   }
   int k = 0, c = 0, s = 0, nx = 0, ny = 0, sh = 10, D = 0;
-  BucketGrid<CutRec> cells;
+  vector<vector<CutRec>> cells;
   // One byte per pair of crossing routing tracks. The high bit denotes an
   // exact cut, the low bits count nearby noncoincident cuts within spacing.
   // Saturated counts use the authoritative buckets until the next rebuild.
@@ -280,7 +279,8 @@ struct CutGrid {
       }
   }
   void clearCuts() {
-    cells.clearBuckets();
+    for (auto &bucket : cells)
+      bucket.clear();
     fill(crossingCuts.begin(), crossingCuts.end(), 0);
   }
   bool regularV2 = false;
@@ -298,7 +298,7 @@ struct CutGrid {
     sh = k <= 2 ? 10 : 11;
     nx = (DIEX >> sh) + 2;
     ny = (DIEY >> sh) + 2;
-    cells.reset((size_t)nx * ny);
+    cells.assign((size_t)nx * ny, {});
     crossingCuts.clear();
     if (k) {
       xLayer = LI[k].vert ? k : k - 1;
@@ -354,11 +354,11 @@ struct CutGrid {
     return res;
   }
   void add(int x, int y, int net, bool provisional = false) {
-    cells.write((size_t)(x >> sh) * ny + (y >> sh)).push_back({x, y, net, provisional});
+    cells[(size_t)(x >> sh) * ny + (y >> sh)].push_back({x, y, net, provisional});
     updateCrossings(x, y, 1, true);
   }
   void del(int x, int y, int net, bool provisional = false) {
-    auto &v = cells.write((size_t)(x >> sh) * ny + (y >> sh));
+    auto &v = cells[(size_t)(x >> sh) * ny + (y >> sh)];
     for (size_t i = 0; i < v.size(); i++)
       if (v[i].x == x && v[i].y == y && v[i].net == net && v[i].provisional == provisional) {
         v[i] = v.back();

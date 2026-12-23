@@ -237,39 +237,25 @@ void installFixedBatch(const vector<vector<FixedRect>> &chunks, const vector<Cut
   auto isCut = [](const string &layer) {
     return layer.size() == 2 && layer[0] == 'V' && layer[1] >= '1' && layer[1] - '1' < NL;
   };
-  struct Partition {
-    array<vector<const FixedRect *>, NL *(pieces + 1)> jobs;
-    array<bool, NL> conservative{};
-    array<vector<const CutRun *>, NL> runs;
-  };
-  const size_t count = min<size_t>(omp_get_max_threads(), max<size_t>(chunks.size(), 1));
-  vector<Partition> parts(count);
-  auto pieceStart = [](int l, int piece) { return int(1LL * TRK[l].size() * piece / pieces); };
-#pragma omp parallel for schedule(static) if (count > 1)
-  for (size_t i = 0; i < count; ++i) {
-    auto &part = parts[i];
-    for (size_t c = chunks.size() * i / count; c < chunks.size() * (i + 1) / count; ++c)
-      for (const auto &f : chunks[c]) {
-        if (f.kind != FixedRect::Metal) {
-          part.jobs[f.kind == FixedRect::Pad ? 0 : f.layer].push_back(&f);
-          continue;
-        }
+  vector<vector<const FixedRect *>> cuts(NL), metal(NL), pieceRects(NL * pieces);
+  for (const auto &chunk : chunks)
+    for (const auto &f : chunk)
+      if (f.kind == FixedRect::Metal) {
+        metal[f.layer].push_back(&f);
         if (f.conservative)
-          part.conservative[f.layer] = true;
-        if (f.first >= f.last)
-          continue;
-        size_t tracks = TRK[f.layer].size();
-        int piece = ((size_t(f.first) + 1) * pieces - 1) / tracks;
-        for (; piece < pieces && pieceStart(f.layer, piece) < f.last; ++piece)
-          part.jobs[NL + f.layer * pieces + piece].push_back(&f);
-      }
-    for (size_t j = runs.size() * i / count; j < runs.size() * (i + 1) / count; ++j)
-      if (isCut(runs[j].first.layer))
-        part.runs[runs[j].first.layer[1] - '1'].push_back(&runs[j]);
-  }
-  for (const auto &part : parts)
-    for (int l = 0; l < NL; ++l)
-      OCC[l].overlappingFixed |= part.conservative[l];
+          OCC[f.layer].overlappingFixed = true;
+      } else
+        cuts[f.kind == FixedRect::Pad ? 0 : f.layer].push_back(&f);
+  auto pieceStart = [](int l, int piece) { return int(1LL * TRK[l].size() * piece / pieces); };
+#pragma omp parallel for schedule(dynamic, 1)
+  for (int l = 0; l < NL; ++l)
+    for (auto *f : metal[l]) {
+      int piece = 0;
+      while (piece + 1 < pieces && pieceStart(l, piece + 1) <= f->first)
+        ++piece;
+      for (; piece < pieces && pieceStart(l, piece) < f->last; ++piece)
+        pieceRects[l * pieces + piece].push_back(f);
+    }
   vector<unordered_map<int, FixedEnds>> ends(NL * pieces);
   vector<exception_ptr> errors(NL);
 #pragma omp parallel for schedule(dynamic, 1)
@@ -277,22 +263,20 @@ void installFixedBatch(const vector<vector<FixedRect>> &chunks, const vector<Cut
     if (task < NL) {
       int k = task;
       unordered_map<int, FixedEnds> none;
-      for (const auto &part : parts)
-        for (auto *f : part.jobs[k])
-          applyFixed(*f, 0, INT_MAX, none);
+      for (auto *f : cuts[k])
+        applyFixed(*f, 0, INT_MAX, none);
       try {
-        for (const auto &part : parts)
-          for (auto *run : part.runs[k])
-            installFixedRun(*run);
+        for (const auto &run : runs)
+          if (isCut(run.first.layer) && run.first.layer[1] - '1' == k)
+            installFixedRun(run);
       } catch (...) {
         errors[k] = current_exception();
       }
       continue;
     }
     int l = (task - NL) / pieces, piece = (task - NL) % pieces;
-    for (const auto &part : parts)
-      for (auto *f : part.jobs[task])
-        applyFixed(*f, pieceStart(l, piece), pieceStart(l, piece + 1), ends[l * pieces + piece]);
+    for (auto *f : pieceRects[l * pieces + piece])
+      applyFixed(*f, pieceStart(l, piece), pieceStart(l, piece + 1), ends[l * pieces + piece]);
   }
   for (auto &e : errors)
     if (e)

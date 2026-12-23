@@ -7,60 +7,57 @@
 void fixMinArea() {
   long long nShort = 0, nFix = 0, nFixNoR2 = 0;
   bool save = r2on;
-  struct Short {
-    int layer, track, lo, hi, net;
-  };
-  constexpr int chunk = 512;
-  vector<vector<Short>> shorts((NETS.size() + chunk - 1) / chunk);
-#pragma omp parallel for schedule(dynamic, 1) if (shorts.size() > 1)
-  for (size_t part = 0; part < shorts.size(); ++part) {
-    vector<Seg> spans;
-    for (size_t i = part * chunk; i < min(NETS.size(), (part + 1) * chunk); ++i) {
-      const auto &n = NETS[i];
-      spans.assign(n.segs.begin(), n.segs.end());
-      for (auto v : n.vias)
-        for (int l : {v.k - 1, v.k})
-          if (l >= 0 && l <= MAXL) {
-            int t = LI[l].vert ? v.x : v.y, a = LI[l].vert ? v.y : v.x;
-            spans.push_back({l, t, a, a});
-          }
-      sort(spans.begin(), spans.end(),
-           [](Seg a, Seg b) { return tie(a.L, a.t, a.a, a.b) < tie(b.L, b.t, b.a, b.b); });
-      for (size_t j = 0; j < spans.size();) {
-        Seg s = spans[j++];
-        int pad = LI[s.L].pad, hi = s.b + pad, lo = s.a - pad;
-        while (j < spans.size() && spans[j].L == s.L && spans[j].t == s.t &&
-               spans[j].a - pad < hi + LI[s.L].S)
-          hi = max(hi, spans[j++].b + pad);
-        if (hi - lo < asap7::minLengthNm[s.L] * KS && onTrack(s.L, s.t))
-          shorts[part].push_back({s.L, s.t, lo, hi, int(i)});
+  for (size_t i = 0; i < NETS.size(); i++) {
+    Net &N = NETS[i];
+    map<pair<int, int>, vector<pair<int, int>>> byT;
+    for (const Seg &sg : N.segs)
+      byT[{sg.L, sg.t}].push_back({sg.a - LI[sg.L].pad, sg.b + LI[sg.L].pad});
+    for (const Via &v : N.vias)
+      for (int L : {v.k - 1, v.k}) {
+        if (L < 0 || L > MAXL)
+          continue;
+        int t = LI[L].vert ? v.x : v.y, a = LI[L].vert ? v.y : v.x;
+        byT[{L, t}].push_back({a - LI[L].pad, a + LI[L].pad});
+      }
+    for (auto &kv : byT) {
+      int L = kv.first.first, t = kv.first.second;
+      if (!onTrack(L, t))
+        continue;
+      auto &v = kv.second;
+      sort(v.begin(), v.end());
+      int S = LI[L].S, P = LI[L].pad, Lm = asap7::minLengthNm[L] * KS;
+      size_t k = 0;
+      while (k < v.size()) {
+        int lo = v[k].first, hi = v[k].second;
+        size_t j = k + 1;
+        while (j < v.size() && v[j].first < hi + S) {
+          hi = max(hi, v[j].second);
+          j++;
+        }
+        k = j;
+        if (hi - lo >= Lm)
+          continue;
+        nShort++;
+        int need = Lm - (hi - lo);
+        int opts[3][2] = {{lo, lo + Lm}, {hi - Lm, hi}, {lo - need / 2, hi + need - need / 2}};
+        bool done = false;
+        for (int pass = 0; pass < 2 && !done; pass++) {
+          r2on = pass == 0;
+          for (auto &o : opts)
+            if (OCC[L].isFree(t, o[0], o[1], (int)i)) {
+              OCC[L].add(t, o[0], o[1], (int)i);
+              N.segs.push_back({L, t, o[0] + P, o[1] - P});
+              done = true;
+              if (pass)
+                nFixNoR2++;
+              else
+                nFix++;
+              break;
+            }
+        }
       }
     }
   }
-  // Only short polygons need the live board. Replay them in net, track
-  // and along-track order so each extension sees the same earlier edits.
-  for (const auto &part : shorts)
-    for (auto [L, t, lo, hi, i] : part) {
-      int Lm = asap7::minLengthNm[L] * KS, P = LI[L].pad;
-      nShort++;
-      int need = Lm - (hi - lo);
-      int opts[3][2] = {{lo, lo + Lm}, {hi - Lm, hi}, {lo - need / 2, hi + need - need / 2}};
-      bool done = false;
-      for (int pass = 0; pass < 2 && !done; pass++) {
-        r2on = pass == 0;
-        for (auto &o : opts)
-          if (OCC[L].isFree(t, o[0], o[1], (int)i)) {
-            OCC[L].add(t, o[0], o[1], (int)i);
-            NETS[i].segs.push_back({L, t, o[0] + P, o[1] - P});
-            done = true;
-            if (pass)
-              nFixNoR2++;
-            else
-              nFix++;
-            break;
-          }
-      }
-    }
   r2on = save;
   fprintf(stderr, "[minarea] short polygons %lld, extended %lld (+%lld without R2), left %lld\n", nShort,
           nFix, nFixNoR2, nShort - nFix - nFixNoR2);
@@ -88,13 +85,10 @@ static void mergeTrack(int L, int ti, vector<Poly> &polys) {
       polys[count++] = p;
   }
   polys.resize(count);
-  const auto &occ = OCC[L];
-  size_t first = size_t(ti) * occ.nb;
-  occ.bins.visit(first, first + occ.nb, [&](size_t i, const auto &bin) {
-    for (auto iv : bin)
-      if (iv.physical && iv.net < 0 && (i == first || size_t(occ.bi(iv.lo)) == i - first))
+  for (int b = 0; b < OCC[L].nb; ++b)
+    for (auto iv : OCC[L].bin(ti, b))
+      if (iv.physical && iv.net < 0 && (b == 0 || OCC[L].bi(iv.lo) == b))
         polys.push_back({iv.lo, iv.hi, iv.net});
-  });
   sort(polys.begin(), polys.end(), [](Poly a, Poly b) { return a.lo < b.lo; });
 }
 void fixR2() {
@@ -107,51 +101,24 @@ void fixR2() {
   array<vector<pair<int, Seg>>, NL> edits;
   for (int l = 0; l <= MAXL; ++l)
     layers[l].resize(TRK[l].size());
-  // Scatter contiguously by net first, then concatenate each track stripe
-  // in shard order. No concurrent push targets the same track vector.
-  constexpr int stripes = 32;
-  struct Span {
-    int track;
-    Poly poly;
-  };
-  using Shard = array<vector<Span>, NL * stripes>;
-  int shards = min<int>(omp_get_max_threads(), max<size_t>(1, NETS.size() / 2048));
-  vector<Shard> spans(shards);
-#pragma omp parallel for schedule(static) if (shards > 1)
-  for (int sh = 0; sh < shards; ++sh)
-    for (size_t id = NETS.size() * sh / shards; id < NETS.size() * (sh + 1) / shards; ++id) {
-      auto add = [&](int l, int t, int lo, int hi) {
-        if (l > MAXL || !onTrack(l, t))
-          return;
-        int ti = trackIdx(l, t), stripe = size_t(ti) * stripes / TRK[l].size();
-        spans[sh][l * stripes + stripe].push_back({ti, {lo - LI[l].pad, hi + LI[l].pad, int(id)}});
-      };
-      for (auto seg : NETS[id].segs)
-        add(seg.L, seg.t, seg.a, seg.b);
-      for (auto v : NETS[id].vias)
-        for (int l : {v.k - 1, v.k})
-          if (l >= 0) {
-            int a = LI[l].vert ? v.y : v.x;
-            add(l, LI[l].vert ? v.x : v.y, a, a);
-          }
-    }
-#pragma omp parallel for schedule(dynamic, 1) if (shards > 1)
-  for (int task = 0; task < (MAXL + 1) * stripes; ++task) {
-    int l = task / stripes, stripe = task % stripes;
-    auto &tracks = layers[l];
-    for (auto &shard : spans) {
-      for (auto &s : shard[task])
-        tracks[s.track].push_back(s.poly);
-      vector<Span>().swap(shard[task]);
-    }
-    for (size_t ti = (tracks.size() * stripe + stripes - 1) / stripes;
-         ti < (tracks.size() * (stripe + 1) + stripes - 1) / stripes; ++ti)
-      mergeTrack(l, ti, tracks[ti]);
+  for (int id = 0; id < int(NETS.size()); ++id) {
+    auto add = [&](int l, int t, int lo, int hi) {
+      if (l <= MAXL && onTrack(l, t))
+        layers[l][trackIdx(l, t)].push_back({lo - LI[l].pad, hi + LI[l].pad, id});
+    };
+    for (auto s : NETS[id].segs)
+      add(s.L, s.t, s.a, s.b);
+    for (auto v : NETS[id].vias)
+      for (int l : {v.k - 1, v.k})
+        if (l >= 0) {
+          int a = LI[l].vert ? v.y : v.x;
+          add(l, LI[l].vert ? v.x : v.y, a, a);
+        }
   }
 #pragma omp parallel for schedule(dynamic, 1) reduction(+:nViol,nFix) if(NETS.size() >= 256)
   for (int L = 0; L <= MAXL; L++) {
     auto &P = layers[L];
-    vector<char> dirty(P.size(), false);
+    vector<char> dirty(P.size(), true);
     int C = L < 2 ? R2C : 2 * R2C, Pd = LI[L].pad;
     for (int round = 0; round < 2; round++) {
       for (int ti = 0; ti < int(P.size()); ++ti)

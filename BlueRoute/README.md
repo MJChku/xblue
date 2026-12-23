@@ -21,7 +21,7 @@ Chisel BOOM `BoomCore` on ASAP7: 263,936 standard cells (25,228 flops), 269,697 
 | Router | Threads | Routing wall | DRC markers | Opens | Shorts | Wirelength (µm) | Vias |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | OpenROAD (global + detailed route) | 16 | 1,566 s | 1,187 | 0 | 0 | 1,365,247 | 2,554,288 |
-| **blue-route** | 16 | **58 s** | **0** | 0 | 0 | **1,363,093** | **2,092,557** |
+| **blue-route** | 16 | **78 s** | **0** | 0 | 0 | **1,363,359** | **2,094,509** |
 
 - **DRC markers** are counted by OpenROAD's `drt::check_drc` over the whole die (tiled, deduplicated). OpenROAD's detailed router reports 0 internally on this run.
 - The OpenROAD time is global routing (164 s) plus detailed routing (1,402 s), stock ORFS ASAP7 settings. Timing repair after global routing is not counted; the shared input already includes it.

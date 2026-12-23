@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/io/reader.hpp"
 #include <charconv>
-#include <algorithm>
 #include <cmath>
 #include <cctype>
 #include <fstream>
@@ -23,12 +22,6 @@ string readText(const string &path) {
 }
 void Reader::error(const string &s) const {
   throw std::runtime_error(path + ":" + std::to_string(line) + ": " + s);
-}
-void Reader::resumeAt(size_t offset) {
-  // Resume after a verified range and retain line numbers for subsequent diagnostics.
-  line += std::count(text.begin() + cursor, text.begin() + offset, '\n');
-  cursor = offset;
-  next();
 }
 void Reader::next() {
   for (;;) {
@@ -54,7 +47,7 @@ void Reader::next() {
         return;
       }
       if (c == '\\' && cursor < text.size())
-        line += text[cursor++] == '\n'; // escaped physical newline, as resumeAt counts
+        ++cursor;
     }
     error("unterminated quoted string");
   }
@@ -81,7 +74,6 @@ void Reader::next() {
   do {
     if (++cursor == text.size())
       error("incomplete name escape");
-    line += text[cursor] == '\n';
     escaped += text[cursor++];
     size_t begin = cursor;
     while (cursor < text.size() && !special[static_cast<unsigned char>(text[cursor])])

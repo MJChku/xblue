@@ -7,8 +7,7 @@ namespace brx {
 // Every split of the missing area between the ends is considered. Grow a
 // facing end one nm into positive overlap. Revisit the joint patch until its
 // polygons stop changing, since an extension can face another proposed run.
-bool fitPolygon(int id, Seg &s, const View &view, bool respectReservations, pair<int, int> *inspected,
-                const pair<int, int> *limitSpan) {
+bool fitPolygon(int id, Seg &s, const View &view, bool respectReservations, pair<int, int> *inspected) {
   auto &layer = LI[s.L];
   if (!onTrack(s.L, s.t) || s.a > s.b)
     return false;
@@ -25,8 +24,6 @@ bool fitPolygon(int id, Seg &s, const View &view, bool respectReservations, pair
         inspected->first = min(inspected->first, lo);
         inspected->second = max(inspected->second, hi);
       }
-      if (limitSpan && (lo < limitSpan->first || hi > limitSpan->second))
-        return false;
       auto [nextLo, nextHi] = fitFixedEnds(s.L, s.t, lo, hi);
       bool free = allNearby(view, s.L, s.t, lo - layer.S + 1, hi + layer.S - 1, [&](Iv v) {
         if (v.net == haloOwner(id) || (!respectReservations && isHalo(v.net)))

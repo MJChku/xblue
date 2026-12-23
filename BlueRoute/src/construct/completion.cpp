@@ -1,25 +1,20 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/constructor.hpp"
 
-void completeOpenNets(const vector<int> &order) {
+void complete(const vector<int> &order) {
   Router router;
   r2on = false;
-  vector<int> pending;
-  for (int id : order)
-    if (NETS[id].opens)
-      pending.push_back(id);
   auto dropHalos = [&]() -> long long {
     long long nd = 0;
     int W = 4000;
     vector<array<int, 4>> box;
-    for (int id : pending)
-      for (auto &T : NETS[id].terms)
-        if (!T.acc.empty())
-          box.push_back({T.acc[0].x - W, T.acc[0].y - W, T.acc[0].x + W, T.acc[0].y + W});
+    for (auto &N : NETS)
+      if (N.opens > 0)
+        for (auto &T : N.terms)
+          if (!T.acc.empty())
+            box.push_back({T.acc[0].x - W, T.acc[0].y - W, T.acc[0].x + W, T.acc[0].y + W});
     for (int ni = 0; ni < (int)NETS.size(); ni++) {
       Net &N = NETS[ni];
-      if (N.haloIv.empty())
-        continue;
       vector<array<int, 4>> keep;
       for (auto &h : N.haloIv) {
         const auto &Ly = LI[h[0]];
@@ -48,40 +43,31 @@ void completeOpenNets(const vector<int> &order) {
     sinks += max(0, int(net.terms.size()) - 1);
   const long long budget = 32 * sinks;
   for (int pass = 0; pass < 4; ++pass) {
-    int remaining = pending.size();
-    double start = now();
+    int remaining = count_if(NETS.begin(), NETS.end(), [](const Net &net) { return net.opens > 0; });
     if (!remaining)
       break;
     cerr << "[completion] pass " << pass << " open nets " << remaining << "\n";
     if (pass)
       dropHalos();
     critShoveOK = pass >= 1;
-    for (int id : pending) {
-      gWork = 0;
-      gWorkCap = max(5000LL, budget / remaining) * max(1, pass);
-      gClk = NETS[id].crit;
-      // A failed twig may require spare upper-layer capacity. Only retain
-      // a wider routing stack for nets that actually use it.
-      int preferred = NETS[id].routingTop;
-      NETS[id].routingTop = MAXL;
-      router.routeNet(id, true);
-      NETS[id].routingTop = preferred;
-      for (auto s : NETS[id].segs)
-        NETS[id].routingTop = max(NETS[id].routingTop, s.L);
-      gClk = false;
-      gWorkCap = 0;
-      if (!pass && NETS[id].opens)
-        joinComponents(id, false);
-    }
-    pending.erase(remove_if(pending.begin(), pending.end(), [](int id) { return !NETS[id].opens; }),
-                  pending.end());
-    cerr << "[phase] completion pass " << pass << " " << now() - start << " s\n";
+    for (int id : order)
+      if (NETS[id].opens) {
+        gWork = 0;
+        gWorkCap = max(5000LL, budget / remaining) * max(1, pass);
+        gClk = NETS[id].crit;
+        // A failed twig may require spare upper-layer capacity. Only retain
+        // a wider routing stack for nets that actually use it.
+        int preferred = NETS[id].routingTop;
+        NETS[id].routingTop = MAXL;
+        router.routeNet(id, true);
+        NETS[id].routingTop = preferred;
+        for (auto s : NETS[id].segs)
+          NETS[id].routingTop = max(NETS[id].routingTop, s.L);
+        gClk = false;
+        gWorkCap = 0;
+        if (!pass && NETS[id].opens)
+          joinComponents(id, false);
+      }
   }
-}
-
-void complete(const vector<int> &order) {
-  completeOpenNets(order);
-  double start = now();
   completeGeometry(order);
-  cerr << "[phase] component audit and bridges " << now() - start << " s\n";
 }

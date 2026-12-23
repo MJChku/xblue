@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/window_rules.hpp"
-#include "brx/closure_region.hpp"
 #include "brx/moves.hpp"
 
 namespace brx {
@@ -168,51 +167,34 @@ void closeWindows() {
   } united;
   static const Patch empty;
   View view{empty, empty};
-  ClosureChanges changes;
-  struct Observation {
-    set<Witness> errors;
-    ClosureBox box;
-    unsigned generation = 0, version = UINT_MAX;
-  };
-  vector<Observation> cache(layouts.size());
-  auto stale = [&](int id) {
-    const auto &o = cache[id];
-    return o.version != versions[id] || changes.stale(o.box, o.generation);
-  };
-  auto inspect = [&](int id) {
-    auto &o = cache[id];
-    if (o.version != versions[id])
-      o.box = ClosureBox(id, layouts[id]);
-    o.version = versions[id];
-    o.generation = changes.generation;
-    o.errors = windowErrors(id, layouts[id], view);
-    o.errors.merge(physicalErrors(id, layouts[id], view));
-  };
   for (int pass = 0;; ++pass) {
     int fixed = 0, remaining = 0;
-    constexpr int batch = 4096;
-    for (int first = 0; first < int(layouts.size()); first += batch) {
-      int end = min(first + batch, int(layouts.size()));
-      unsigned snapshot = changes.generation;
-#pragma omp parallel for schedule(dynamic, 32) if (end - first >= 256)
-      for (int id = first; id < end; ++id) {
-        if (!pass || stale(id))
-          inspect(id);
-        else
-          cache[id].generation = snapshot;
+    // Inspect a read-only batch in parallel. Repairs still run strictly in
+    // net order. After touching the board discard all later observations.
+    constexpr int batch = 256;
+    array<set<Witness>, batch> witnesses;
+    for (int first = 0; first < int(layouts.size());) {
+      int count = min(batch, int(layouts.size()) - first);
+#pragma omp parallel for schedule(static) if(count >= 64)
+      for (int i = 0; i < count; ++i) {
+        int id = first + i;
+        witnesses[i] = windowErrors(id, layouts[id], view);
+        witnesses[i].merge(physicalErrors(id, layouts[id], view));
       }
-      for (int id = first; id < end; ++id) {
-        if (changes.generation != snapshot && stale(id))
-          inspect(id);
-        for (auto w : cache[id].errors) {
-          if (!windowErrors(id, layouts[id], view).count(w) &&
-              !physicalErrors(id, layouts[id], view).count(w))
-            continue;
-          if (repair(id, w))
-            ++fixed;
-          else
-            ++remaining;
-        }
+      int i = 0;
+      while (i < count && witnesses[i].empty())
+        ++i;
+      first += i;
+      if (i == count)
+        continue;
+      int id = first++;
+      for (auto w : witnesses[i]) {
+        if (!windowErrors(id, layouts[id], view).count(w) && !physicalErrors(id, layouts[id], view).count(w))
+          continue;
+        if (repair(id, w))
+          ++fixed;
+        else
+          ++remaining;
       }
     }
     cerr << "[local closure] sweep " << pass << " resolved " << fixed << " remaining " << remaining << "\n";

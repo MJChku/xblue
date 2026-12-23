@@ -2,7 +2,6 @@
 #include "brx/io/reader.hpp"
 #include <algorithm>
 #include <optional>
-#include <omp.h>
 namespace brx::io {
 namespace {
 struct WirePoint {
@@ -46,73 +45,18 @@ vector<CutRun> cutRuns(const vector<Shape> &shapes, const Library &lib) {
   }
   return runs;
 }
-bool readPaths(Reader &r, Design &d, const Design &definitions, const Library &lib, const string &name,
-               size_t stop, bool batch);
-bool readPathChunks(Reader &r, Design &d, const Library &lib, const string &name) {
-  const auto &text = r.source();
-  size_t first = r.position();
-  // Candidate boundaries are cheap to find in a multiline power grid.
-  // Each parser must reach precisely the next boundary at the top of
-  // the path grammar. Quotes, escapes or continuations that cross one
-  // invalidate the trial; the original reader then parses normally.
-  size_t end = text.find(';', first);
-  if (end == string::npos)
-    return false;
-  constexpr size_t grain = 256 * 1024;
-  vector<size_t> starts{first};
-  while (end - starts.back() > grain) {
-    size_t pos = starts.back() + grain;
-    do {
-      pos = text.find('\n', pos);
-      if (pos == string::npos || ++pos >= end)
-        break;
-      while (pos < end && (text[pos] == ' ' || text[pos] == '\t'))
-        ++pos;
-      if (text.compare(pos, 3, "NEW") == 0 && pos + 3 < end &&
-          (text[pos + 3] == ' ' || text[pos + 3] == '\t')) {
-        starts.push_back(pos);
-        break;
-      }
-    } while (pos < end);
-    if (pos >= end)
-      break;
-  }
-  if (starts.size() < 3)
-    return false;
-  vector<Design> parts(starts.size() - 1);
-  vector<char> valid(parts.size());
-#pragma omp parallel for schedule(dynamic, 1)
-  for (size_t i = 0; i < parts.size(); ++i)
-    try {
-      Reader part(text, r.file(), starts[i]);
-      valid[i] = readPaths(part, parts[i], d, lib, name, starts[i + 1], false);
-    } catch (const std::runtime_error &) {
-      // Retry serially to report the original location.
-    }
-  if (!std::all_of(valid.begin(), valid.end(), [](char v) { return v; }))
-    return false;
-  size_t metal = d.fixed.size(), cuts = d.fixedCuts.size();
-  for (auto &part : parts) {
-    metal += part.fixed.size();
-    cuts += part.fixedCuts.size();
-  }
-  d.fixed.reserve(metal);
-  d.fixedCuts.reserve(cuts);
-  for (auto &part : parts) {
-    d.fixed.insert(d.fixed.end(), std::make_move_iterator(part.fixed.begin()),
-                   std::make_move_iterator(part.fixed.end()));
-    d.fixedCuts.insert(d.fixedCuts.end(), std::make_move_iterator(part.fixedCuts.begin()),
-                       std::make_move_iterator(part.fixedCuts.end()));
-    d.viaGeometry.merge(part.viaGeometry);
-  }
-  r.resumeAt(starts.back());
-  return true;
-}
-bool readPaths(Reader &r, Design &d, const Design &definitions, const Library &lib, const string &name,
-               size_t stop, bool batch) {
-  string layer;
+} // namespace
+void readSpecial(Reader &r, Design &d, const Library &lib) {
+  string name = r.take(), layer;
   int width = 0;
   std::optional<WirePoint> last;
+  if (!d.specialNets.insert(name).second)
+    r.error("duplicate SPECIALNET " + name);
+  while (r.accept("(")) {
+    r.take();
+    r.take();
+    r.expect(")");
+  }
   auto start = [&]() {
     layer = r.take();
     auto it = lib.layers.find(layer);
@@ -123,11 +67,7 @@ bool readPaths(Reader &r, Design &d, const Design &definitions, const Library &l
       r.error("negative special wire width");
     last.reset();
   };
-  while (r.position() < stop && !r.accept(";")) {
-    if (batch && r.peek() == "NEW") {
-      batch = false;
-      readPathChunks(r, d, lib, name);
-    }
+  while (!r.accept(";")) {
     if (r.accept("+")) {
       string key = r.take();
       if (key == "ROUTED" || key == "FIXED" || key == "COVER")
@@ -197,7 +137,7 @@ bool readPaths(Reader &r, Design &d, const Design &definitions, const Library &l
       auto geometry = d.viaGeometry.find(via);
       if (geometry == d.viaGeometry.end()) {
         const vector<Shape> *shapes = nullptr;
-        if (auto it = definitions.vias.find(via); it != definitions.vias.end())
+        if (auto it = d.vias.find(via); it != d.vias.end())
           shapes = &it->second;
         else if (auto it = lib.vias.find(via); it != lib.vias.end())
           shapes = &it->second;
@@ -251,18 +191,5 @@ bool readPaths(Reader &r, Design &d, const Design &definitions, const Library &l
     } else
       r.error("unsupported special-net geometry on " + name);
   }
-  return r.position() == stop;
-}
-} // namespace
-void readSpecial(Reader &r, Design &d, const Library &lib) {
-  string name = r.take();
-  if (!d.specialNets.insert(name).second)
-    r.error("duplicate SPECIALNET " + name);
-  while (r.accept("(")) {
-    r.take();
-    r.take();
-    r.expect(")");
-  }
-  readPaths(r, d, d, lib, name, string::npos, omp_get_max_threads() > 1);
 }
 } // namespace brx::io

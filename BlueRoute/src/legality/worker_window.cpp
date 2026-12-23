@@ -86,7 +86,10 @@ vector<Exposed> exposedLandings(int id, const Tree &t) {
   vector<Exposed> out;
   // Fixed macro-access cuts (leadCuts) are written with the net and DRT
   // selects them through the same compound via box as a routed cut.
-  auto inspect = [&](Via v) {
+  vector<Via> cuts = t.cuts;
+  if (id >= 0 && id < int(NETS.size()))
+    cuts.insert(cuts.end(), NETS[id].leadCuts.begin(), NETS[id].leadCuts.end());
+  for (auto v : cuts) {
     for (int l : {v.k - 1, v.k}) {
       if (l < 0)
         continue;
@@ -109,12 +112,7 @@ vector<Exposed> exposedLandings(int id, const Tree &t) {
       }
       out.push_back({l, tr, low, high, side});
     }
-  };
-  for (auto v : t.cuts)
-    inspect(v);
-  if (id >= 0 && id < int(NETS.size()))
-    for (auto v : NETS[id].leadCuts)
-      inspect(v);
+  }
   sort(out.begin(), out.end(),
        [](auto a, auto b) { return tie(a.layer, a.track, a.low) < tie(b.layer, b.track, b.low); });
   size_t n = 0;

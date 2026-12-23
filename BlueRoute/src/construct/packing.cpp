@@ -2,9 +2,78 @@
 #include "brx/constructor.hpp"
 
 #include "brx/pipeline.hpp"
-#include "brx/physical.hpp"
 
-#include "brx/route_windows.hpp"
+namespace {
+// Two tile routes can interact only inside their routing windows, including
+// the surrounding spacing checks and occupancy buckets. Keep the original
+// order on every shared spatial cell, and release each route as soon as its
+// predecessors finish. This also permits overlap across level/color barriers.
+class TileRoutes {
+  const vector<int> &ids;
+  vector<Router> &routers;
+  vector<vector<int>> successors;
+  vector<int> waiting;
+
+  void route(int i) {
+    while (i >= 0) {
+      routers[omp_get_thread_num()].routeNet(ids[i], false);
+      int next = -1;
+      for (int j : successors[i]) {
+        int remaining;
+#pragma omp atomic capture seq_cst
+        remaining = --waiting[j];
+        if (remaining)
+          continue;
+        if (next < 0)
+          next = j;
+        else {
+#pragma omp task firstprivate(j)
+          route(j);
+        }
+      }
+      i = next;
+    }
+  }
+
+public:
+  TileRoutes(const vector<int> &ids, vector<Router> &routers)
+      : ids(ids), routers(routers), successors(ids.size()), waiting(ids.size()) {}
+  void run() {
+    if (ids.size() < 256 || routers.size() == 1) {
+      for (int id : ids)
+        routers.front().routeNet(id, false);
+      return;
+    }
+    constexpr int shift = 13;
+    constexpr int margin = netMargin + (1 << BSH) + 4096;
+    int ny = (DIEY >> shift) + 1;
+    vector<int> last(size_t((DIEX >> shift) + 1) * ny, -1), seen(ids.size(), -1), roots;
+    for (int i = 0; i < int(ids.size()); ++i) {
+      const auto &n = NETS[ids[i]];
+      int y0 = max(0, n.by0 - margin) >> shift, y1 = min(DIEY, n.by1 + margin) >> shift;
+      int x0 = max(0, n.bx0 - margin) >> shift, x1 = min(DIEX, n.bx1 + margin) >> shift;
+      for (int x = x0; x <= x1; ++x)
+        for (int y = y0; y <= y1; ++y) {
+          int &cell = last[size_t(x) * ny + y];
+          if (cell >= 0 && seen[cell] != i) {
+            successors[cell].push_back(i);
+            seen[cell] = i;
+            ++waiting[i];
+          }
+          cell = i;
+        }
+      if (!waiting[i])
+        roots.push_back(i);
+    }
+#pragma omp parallel
+#pragma omp single
+    for (int i : roots) {
+#pragma omp task firstprivate(i)
+      route(i);
+    }
+  }
+};
+} // namespace
 
 void construct(int threads) {
   vector<int> order(NETS.size());
@@ -43,61 +112,19 @@ void construct(int threads) {
   // pin escapes on its outside. Complete those connections while their
   // reserved crossing still has room to enter the ordinary routing grid.
   vector<bool> macroNet(NETS.size());
-  vector<int> interfaces;
+  int macroCount = 0;
   for (int id : order) {
-    const auto &n = NETS[id];
-    if (!n.crit && n.terms.size() >= 2 &&
-        any_of(n.terms.begin(), n.terms.end(), [](const Term &t) { return t.macroPort; })) {
-      interfaces.push_back(id);
-      macroNet[id] = true;
-    }
+    auto &n = NETS[id];
+    if (n.crit || n.terms.size() < 2 ||
+        none_of(n.terms.begin(), n.terms.end(), [](const Term &t) { return t.macroPort; }))
+      continue;
+    macroNet[id] = true;
+    ++macroCount;
+    RS.front().routeNet(id, false);
+    joinComponents(id, false);
   }
-  int pad = 1 << BSH;
-  for (const auto &l : LI)
-    pad = max(pad, int(13LL * l.tp / 10));
-  auto netWindow = [pad](const Net &n) {
-    array<int, 4> w{n.bx0 - netMargin, n.by0 - netMargin, n.bx1 + netMargin, n.by1 + netMargin};
-    for (const auto &t : n.terms)
-      for (auto [l, tr, a, b] : t.resv) {
-        w[0] = min(w[0], LI[l].vert ? tr : a);
-        w[1] = min(w[1], LI[l].vert ? a : tr);
-        w[2] = max(w[2], LI[l].vert ? tr : b);
-        w[3] = max(w[3], LI[l].vert ? b : tr);
-      }
-    return array<int, 4>{w[0] - pad, w[1] - pad, w[2] + pad, w[3] + pad};
-  };
-  double macroRoute = 0, macroJoin = 0;
-  constexpr size_t block = 256;
-  vector<char> connected(block);
-  for (size_t first = 0; first < interfaces.size(); first += block) {
-    int count = min(block, interfaces.size() - first);
-    double start = now();
-    routeWindows(
-        count, threads, [&](int j) { return netWindow(NETS[interfaces[first + j]]); },
-        [&](int j) {
-          int id = interfaces[first + j];
-          RS[omp_get_thread_num()].routeNet(id, false);
-          connected[j] = !NETS[id].opens && terminalsJoined(id, NETS[id]);
-        });
-    double routed = now();
-    for (int j = 0; j < count; ++j)
-      if (!connected[j] && !NETS[interfaces[first + j]].opens)
-        joinComponents(interfaces[first + j], false);
-    macroRoute += routed - start;
-    macroJoin += now() - routed;
-  }
-  // Complete any still-open macro interfaces while their boundary escapes
-  // can enter the channel, before admitting the ordinary signal nets.
-  if (!interfaces.empty()) {
-    bool previousR2 = r2on, previousShove = critShoveOK;
-    completeOpenNets(interfaces);
-    r2on = previousR2;
-    critShoveOK = previousShove;
-  }
-  if (!interfaces.empty()) {
-    cerr << "[phase] macro routes " << macroRoute << " s, component joins " << macroJoin << " s\n";
-    cerr << "[construction] routed " << interfaces.size() << " macro interface nets before local packing\n";
-  }
+  if (macroCount)
+    cerr << "[construction] routed " << macroCount << " macro interface nets before local packing\n";
   for (int id : order) {
     Net &N = NETS[id];
     if (N.terms.size() < 2)
@@ -128,15 +155,14 @@ void construct(int threads) {
     for (const auto &color : level)
       for (const auto &tile : color)
         tiled.insert(tiled.end(), tile.second.begin(), tile.second.end());
-  double tiles = now();
-  routeWindows(
-      tiled.size(), threads, [&](int i) { return netWindow(NETS[tiled[i]]); },
-      [&](int i) { RS[omp_get_thread_num()].routeNet(tiled[i], false); });
-  cerr << "[phase] tile routes " << now() - tiles << " s\n";
+  TileRoutes(tiled, RS).run();
   cerr << "[construction] local tiles routed, " << serial.size() << " nets in twig packing\n";
-  double twigs = now();
   Router &R = RS.front();
   {
+    // Keep the established conflict windows and greedy batch membership.
+    const int H = (1 << 14) + 2048;
+    const int CS = 14; // 16k cells
+    int gx = (DIEX >> CS) + 2, gy = (DIEY >> CS) + 2;
     vector<int> active(serial.size()), nextA;
     iota(active.begin(), active.end(), 0);
     vector<Router::TwigDistances> distances(serial.size());
@@ -145,30 +171,55 @@ void construct(int threads) {
 #pragma omp parallel for schedule(dynamic, 16)
     for (int i = 0; i < (int)active.size(); i++)
       RS[omp_get_thread_num()].netPick(serial[i], distances[i], -1);
+    vector<unsigned char> mark((size_t)gx * gy, 0);
+    vector<int> chosen;
     while (!active.empty()) {
+      fill(mark.begin(), mark.end(), 0);
+      chosen.clear();
       nextA.clear();
       for (int i : active) {
-        if (NETS[serial[i]].pu < 0)
-          R.releaseNet(serial[i]);
-        else
-          nextA.push_back(i);
+        int id = serial[i];
+        Net &N = NETS[id];
+        if (N.pu < 0) {
+          R.releaseNet(id);
+          continue;
+        }
+        nextA.push_back(i);
+        int wx0 = max(0, N.pw[0] - H) >> CS, wy0 = max(0, N.pw[1] - H) >> CS;
+        int wx1 = min(DIEX, N.pw[2] + H) >> CS, wy1 = min(DIEY, N.pw[3] + H) >> CS;
+        bool hit = false;
+        for (int x = wx0; x <= wx1 && !hit; x++)
+          for (int y = wy0; y <= wy1; y++)
+            if (mark[(size_t)x * gy + y]) {
+              hit = true;
+              break;
+            }
+        if (hit)
+          continue;
+        chosen.push_back(i);
+        for (int x = wx0; x <= wx1; x++)
+          for (int y = wy0; y <= wy1; y++)
+            mark[(size_t)x * gy + y] = 1;
       }
       active.swap(nextA);
-      routeWindows(
-          active.size(), threads,
-          [&](int j) {
-            const auto &w = NETS[serial[active[j]]].pw;
-            return array<int, 4>{w[0] - pad, w[1] - pad, w[2] + pad, w[3] + pad};
-          },
-          [&](int j) {
-            auto &worker = RS[omp_get_thread_num()];
-            int i = active[j], id = serial[i];
-            int pin = worker.netStep(id);
-            worker.netPick(id, distances[i], pin);
-          });
+      if (chosen.empty())
+        continue;
+      // Batch membership is fixed. Start the longest pending spans first
+      // so that short connections can fill the tail of each parallel batch.
+      auto extent = [&](int i) {
+        const auto &w = NETS[serial[i]].pw;
+        return (w[2] - w[0]) + (w[3] - w[1]);
+      };
+      sort(chosen.begin(), chosen.end(), [&](int a, int b) { return extent(a) > extent(b); });
+#pragma omp parallel for schedule(dynamic, 1)
+      for (int j = 0; j < (int)chosen.size(); ++j) {
+        Router &worker = RS[omp_get_thread_num()];
+        int i = chosen[j], id = serial[i];
+        int pin = worker.netStep(id);
+        worker.netPick(id, distances[i], pin);
+      }
     }
   }
-  cerr << "[phase] twig packing " << now() - twigs << " s\n";
   cerr << "[construction] twig packing finished\n";
   complete(order);
 }

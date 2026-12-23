@@ -19,29 +19,6 @@ inline bool coversLanding(Seg s, int l, Via cut) {
   return s.a - LI[l].pad <= lo && s.b + LI[l].pad >= hi;
 }
 
-// Publishing and connectivity validation query the same tracks for many
-// via landings. Small or unordered edits keep the original linear lookup.
-inline bool searchByTrack(const vector<Seg> &runs) {
-  return runs.size() >= 24 &&
-         is_sorted(runs.begin(), runs.end(), [](Seg a, Seg b) { return pair{a.L, a.t} < pair{b.L, b.t}; });
-}
-template <class Match>
-int findOnTrack(const vector<Seg> &runs, bool sorted, int layer, int track, Match match) {
-  auto first = runs.begin();
-  if (sorted) {
-    first =
-        lower_bound(first, runs.end(), pair{layer, track}, [](Seg s, auto k) { return pair{s.L, s.t} < k; });
-    for (auto it = first; it != runs.end() && it->L == layer && it->t == track; ++it)
-      if (match(*it))
-        return int(it - runs.begin());
-  } else {
-    for (auto it = first; it != runs.end(); ++it)
-      if (it->L == layer && it->t == track && match(*it))
-        return int(it - runs.begin());
-  }
-  return -1;
-}
-
 // Visit board and private geometry in query order. Stop as soon as the
 // predicate rejects an interval. A caller checking other owners can omit
 // the current tree, including its standalone via metal, in one operation.
