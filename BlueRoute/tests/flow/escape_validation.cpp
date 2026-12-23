@@ -4,6 +4,21 @@
 #include "brx/occupancy.hpp"
 #include <cassert>
 int main() {
+  // Independent writers may allocate adjacent buckets in the same sparse page.
+  BucketGrid<int> sparse;
+  constexpr size_t limit = (1u << 22) + 65;
+  sparse.reset(limit);
+#pragma omp parallel for num_threads(4)
+  for (int i = 0; i < 64; ++i)
+    sparse.write(limit - 64 + i).push_back(i);
+  int visited = 0;
+  sparse.visit(limit - 63, limit, [&](size_t index, const vector<int> &values) {
+    ++visited;
+    assert(values.size() == 1 && values[0] == int(index - (limit - 64)));
+  });
+  assert(visited == 63 && sparse[0].empty());
+  sparse.reset(1);
+  assert(sparse[0].empty());
   DIEX = DIEY = 1000 * KS;
   for (int l = 0; l < 3; ++l) {
     TIX[l].assign(DIEX + 1, -1);

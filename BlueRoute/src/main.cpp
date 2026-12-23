@@ -78,6 +78,9 @@ vector<string> lefDirectory(const string &dir, const set<string> &used) {
   return tech;
 }
 } // namespace
+// Defined only when GCC profiling (--coverage, -fprofile-arcs or
+// -fprofile-generate) links its runtime, which writes counters at exit.
+extern "C" void __gcov_init(void *) __attribute__((weak));
 int main(int argc, char **argv) try {
   if (argc == 2 && string(argv[1]) == "--help") {
     cout << usage << '\n';
@@ -127,16 +130,37 @@ int main(int argc, char **argv) try {
   double start = now();
   auto doc = brx::io::load(lefs, def);
   cerr << "[input] " << fixed << setprecision(3) << now() - start << " s, " << NETS.size() << " nets\n";
+  double mark = now();
+  auto lap = [&](const char *phase) {
+    double end = now();
+    cerr << "[phase] " << phase << " " << fixed << setprecision(3) << end - mark << " s\n";
+    mark = end;
+  };
   assignAccess();
+  lap("assignAccess");
   construct(threads);
+  lap("construct");
   brx::io::attachMacroLandings();
+  lap("attachMacroLandings");
   fixMinArea();
+  lap("minarea");
   fixR2();
+  lap("r2fix");
   auditLayout();
+  lap("physicalAudit");
   refine(seed);
+  lap("refine");
   auditLayout();
+  lap("physicalAudit");
   writeDef(doc, out);
-  return 0;
+  if (__gcov_init)
+    return 0; // instrumented build: let exit handlers write the profile
+  // The writer has closed and renamed the output. This one-shot CLI owns
+  // the entire board until exit. Let the OS reclaim it in bulk.
+  cout.flush();
+  cerr.flush();
+  std::fflush(nullptr);
+  std::_Exit(EXIT_SUCCESS);
 } catch (const exception &e) {
   cerr << "brx: " << e.what() << '\n';
   return 1;

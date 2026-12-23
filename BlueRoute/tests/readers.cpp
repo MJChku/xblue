@@ -3,6 +3,8 @@
 #include "brx/occupancy.hpp"
 #include "brx/refinement.hpp"
 #include <cassert>
+#include <fstream>
+#include <cstdio>
 using namespace brx::io;
 namespace {
 bool has(const vector<Shape> &shapes, string layer, int x1, int y1, int x2, int y2) {
@@ -50,6 +52,74 @@ void macroOrigin(Library &lib) {
     assert(has({s}, "M2", b[0], b[1], b[2], b[3]));
   }
 }
+// Hit several grammar-verified block boundaries. A raw semicolon inside
+// a comment shifts the guessed net breaks and exercises serial recovery.
+void parallelRecords(const Library &lib) {
+  const string path = "build/tmp/reader-chunks.def";
+  constexpr int records = 5000, branches = 24000;
+  {
+    std::ofstream out(path);
+    out << "DESIGN chunks ; UNITS DISTANCE MICRONS 1000 ; DIEAREA ( 0 0 ) ( 100 100 ) ;\n"
+        << "COMPONENTS " << records << " ;\n";
+    for (int i = 0; i < records; ++i)
+      out << "- c" << i << " master + PLACED ( 0 0 ) N ;\n";
+    out << "END COMPONENTS\nSPECIALNETS 1 ;\n- VDD + ROUTED M4 24 ( 0 0 ) ( 10 0 )\n";
+    for (int i = 0; i < branches; ++i)
+      out << " NEW M4 24 ( 0 " << i << " ) ( 10 * )\n";
+    out << "; END SPECIALNETS\nNETS " << records << " ;\n";
+    for (int i = 0; i < records; ++i) {
+      if (i == 3)
+        out << "# a ; inside a comment\n";
+      out << "- n" << i << " ( c" << i << " P ) ;\n";
+    }
+    out << "END NETS\nEND DESIGN\n";
+  }
+  int threads = omp_get_max_threads();
+  omp_set_num_threads(4);
+  const Design d = readDef(path, lib);
+  omp_set_num_threads(threads);
+  std::remove(path.c_str());
+  assert(d.fixed.size() == branches + 1 && d.cells.size() == records && d.nets.size() == records);
+  for (int i = 0; i < branches; ++i) {
+    const auto &s = d.fixed[i + 1];
+    assert(s.layer == "M4" && s.x1 == 0 && s.x2 == 10 && s.y1 == i - 12 && s.y2 == i + 12);
+  }
+  for (int i = 0; i < records; ++i) {
+    assert(d.cells[i].name == "c" + to_string(i) && d.nets[i].name == "n" + to_string(i));
+    assert(d.nets[i].terms.at(0).first == d.cells[i].name && d.text.at(d.nets[i].semicolon) == ';');
+  }
+}
+// A diagnostic after a chunk-parsed section reports the same line with one
+// thread (serial lexer) and with four (verified chunks, then resumeAt).
+// A quoted property and a net name each escape a physical newline (merge
+// review 2).
+void chunkedDiagnosticLine(const Library &lib) {
+  const string path = "build/tmp/reader-diagnostic.def";
+  constexpr int records = 4096;
+  {
+    std::ofstream out(path);
+    out << "DESIGN lines ; UNITS DISTANCE MICRONS 1000 ; DIEAREA ( 0 0 ) ( 100 100 ) ;\n"
+        << "NETS " << records << " ;\n";
+    for (int i = 0; i < records; ++i)
+      out << "- n" << i << (i == 3 ? " + PROPERTY memo \"a\\\nb\"" : i == 5 ? "\\\nx" : "") << " ;\n";
+    out << "END NETS\nSCANCHAINS 0 ;\nEND SCANCHAINS\nEND DESIGN\n";
+  }
+  const int threads = omp_get_max_threads();
+  vector<string> errors;
+  for (int n : {1, 4}) {
+    omp_set_num_threads(n);
+    try {
+      readDef(path, lib);
+    } catch (const std::runtime_error &e) {
+      errors.push_back(e.what());
+    }
+  }
+  omp_set_num_threads(threads);
+  std::remove(path.c_str());
+  // Line 1 header, 2 NETS, 3..4100 records (two span two lines), 4101 END NETS.
+  const string expected = path + ":4102: unsupported DEF section SCANCHAINS";
+  assert(errors.size() == 2 && errors[0] == expected && errors[1] == expected);
+}
 void importedObstacles() {
   assert(!OCC[2].isFree(2508 * KS, 1900 * KS, 1910 * KS, 0)); // wide PG stripe
   assert(!OCC[1].isFree(2997 * KS, 3000 * KS, 3050 * KS, 0)); // M3 routing blockage
@@ -68,6 +138,8 @@ int main(int argc, char **argv) {
   readLef(cells, lib);
   validateTech(lib);
   macroOrigin(lib);
+  parallelRecords(lib);
+  chunkedDiagnosticLine(lib);
   assert(lib.layers.at("M4").pitch == 48 && lib.layers.at("V4").type == "CUT");
   const auto &m = lib.masters.at("io_test");
   assert(m.width == 108 && m.height == 270 && m.obs.size() == 1);

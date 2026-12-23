@@ -122,4 +122,5 @@ struct Router {
 };
 
 bool joinComponents(int id, bool diagnose);
+void completeOpenNets(const vector<int> &order);
 void completeGeometry(const vector<int> &order);
