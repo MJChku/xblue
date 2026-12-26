@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "technology.hpp"
 #include "brx/moves.hpp"
 #include <cassert>
 
 int main() {
+  loadTechnology();
   using namespace brx;
   DIEX = DIEY = 2048 * KS;
   for (int l = 0; l < NL; ++l) {
     TIX[l].assign(DIEX + 1, -1);
-    int pitch = asap7::pitchNm[l] * KS;
+    int pitch = rule::pitch[l] * KS;
     for (int a = 45 * KS; a < DIEX; a += pitch) {
       TIX[l][a] = TRK[l].size();
       TRK[l].push_back(a);

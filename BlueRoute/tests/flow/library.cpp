@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "../technology.hpp"
 #include "brx/io/board_input.hpp"
 #include <cassert>
 using namespace brx::io;
 
 int main(int argc, char **argv) {
+  loadTechnology();
   assert(argc > 1);
   Design d;
   d.width = d.height = 6000;
@@ -12,7 +14,7 @@ int main(int argc, char **argv) {
       for (int row : {45, 81, 117, 153, 189, 225, 270})
         d.tracks.push_back({"Y", "M2", row, 22, 270});
     } else {
-      int pitch = asap7::pitchNm[l];
+      int pitch = rule::pitch[l];
       d.tracks.push_back({LI[l].vert ? "Y" : "X", LI[l].name, pitch / 4, 6000 / pitch, pitch});
     }
   }

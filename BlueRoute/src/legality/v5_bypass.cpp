@@ -9,33 +9,33 @@ namespace brx {
 bool bypassV5(int id, Via v, size_t limit) {
   const auto &tree = layouts[id];
   auto found = find_if(tree.runs.begin(), tree.runs.end(),
-                       [&](Seg s) { return s.L == 4 && s.t == v.x && contains(s, v.y); });
+                       [&](Seg s) { return s.L == FLUSH && s.t == v.x && contains(s, v.y); });
   if (found == tree.runs.end())
     return false;
   const Seg old = *found;
   size_t runIndex = found - tree.runs.begin();
-  int clearance = 2 * LI[4].pad + LI[4].S;
+  int clearance = 2 * LI[FLUSH].pad + LI[FLUSH].S;
   for (int distance : {0, 1, 2, 4}) {
-    int west = trackStep(5, trackFloor(5, v.y - clearance), -distance);
-    int east = trackStep(5, trackCeil(5, v.y + clearance), distance);
-    if (!onTrack(5, west) || !onTrack(5, east))
+    int west = trackStep(FLUSH + 1, trackFloor(FLUSH + 1, v.y - clearance), -distance);
+    int east = trackStep(FLUSH + 1, trackCeil(FLUSH + 1, v.y + clearance), distance);
+    if (!onTrack(FLUSH + 1, west) || !onTrack(FLUSH + 1, east))
       continue;
     for (int d : {-2, 2, -3, 3, -4, 4, -6, 6, -8, 8}) {
-      int row = trackStep(4, v.x, d);
-      if (!onTrack(4, row) || !OCC[4].isFree(row, west - LI[4].pad, east + LI[4].pad, id))
+      int row = trackStep(FLUSH, v.x, d);
+      if (!onTrack(FLUSH, row) || !OCC[FLUSH].isFree(row, west - LI[FLUSH].pad, east + LI[FLUSH].pad, id))
         continue;
       for (bool keepLeft : {true, false}) {
         int leftEnd = keepLeft ? v.y : west;
         int rightStart = keepLeft ? east : v.y;
         Patch patch{{id, tree}};
         auto &t = patch.at(id);
-        t.runs[runIndex] = {4, old.t, min(old.a, west), leftEnd};
-        t.runs.push_back({4, old.t, rightStart, max(east, old.b)});
-        t.runs.push_back({4, row, west, east});
+        t.runs[runIndex] = {FLUSH, old.t, min(old.a, west), leftEnd};
+        t.runs.push_back({FLUSH, old.t, rightStart, max(east, old.b)});
+        t.runs.push_back({FLUSH, row, west, east});
         for (int col : {west, east}) {
-          t.runs.push_back({5, col, min(row, v.x), max(row, v.x)});
-          t.cuts.push_back({5, v.x, col});
-          t.cuts.push_back({5, row, col});
+          t.runs.push_back({FLUSH + 1, col, min(row, v.x), max(row, v.x)});
+          t.cuts.push_back({FLUSH + 1, v.x, col});
+          t.cuts.push_back({FLUSH + 1, row, col});
         }
         if (legalLocalEdit(id, patch, false) && blockedLandings(id, t).size() < limit) {
           publish(patch);

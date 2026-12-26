@@ -7,14 +7,14 @@ namespace {
 // the end that defines the cut's legal enclosure on that same coordinate.
 bool flushContacts(const Tree &tree) {
   for (auto cut : tree.cuts) {
-    if (cut.k != 4 || cut.form == ViaForm::standard)
+    if (cut.k != FLUSH || cut.form == ViaForm::standard)
       continue;
     for (auto s : tree.runs) {
-      if (s.L != 4 || s.t != cut.x || cut.y < s.a - LI[4].pad || cut.y > s.b + LI[4].pad)
+      if (s.L != FLUSH || s.t != cut.x || cut.y < s.a - LI[FLUSH].pad || cut.y > s.b + LI[FLUSH].pad)
         continue;
-      if (cut.form == ViaForm::leftM6 && s.a - LI[4].pad != cut.y - 12 * KS)
+      if (cut.form == ViaForm::leftM6 && s.a - LI[FLUSH].pad != cut.y - cutHalfX[FLUSH] * KS)
         return false;
-      if (cut.form == ViaForm::rightM6 && s.b + LI[4].pad != cut.y + 12 * KS)
+      if (cut.form == ViaForm::rightM6 && s.b + LI[FLUSH].pad != cut.y + cutHalfX[FLUSH] * KS)
         return false;
     }
   }
@@ -22,12 +22,12 @@ bool flushContacts(const Tree &tree) {
 }
 } // namespace
 bool clearV5Corner(int id, Via cut, size_t limit) {
-  constexpr int l = 4;
+  const int l = FLUSH;
   static const Patch empty;
   View board{empty, empty};
-  int corner = asap7::cornerNm[l] * KS;
+  int corner = rule::corner[l] * KS;
   for (int side : {-1, 1}) {
-    int flush = cut.y + side * 12 * KS;
+    int flush = cut.y + side * cutHalfX[FLUSH] * KS;
     for (int d : {-1, 1}) {
       int tr = trackStep(l, cut.x, d);
       for (auto iv : nearby(board, l, tr, flush - corner, flush + corner)) {

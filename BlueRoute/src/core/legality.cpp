@@ -44,7 +44,7 @@ bool legalize(const Patch &base, Patch &edits, bool closure) {
     for (auto c : t.cuts) {
       if (c.k < 0 || c.k >= NL)
         return false;
-      if (c.k == 4 && c.form != ViaForm::standard)
+      if (c.k == FLUSH && c.form != ViaForm::standard)
         covered = false;
     }
     for (auto s : t.runs)
@@ -72,7 +72,7 @@ bool legalize(const Patch &base, Patch &edits, bool closure) {
     }
     if (!changed) {
       for (const auto &[id, t] : edits)
-        if (!connected(id, t))
+        if (!connected(id, t) || !jogPadsClear(id, t, v))
           return false;
       if (!closure)
         return windowClean(edits, v);

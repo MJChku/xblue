@@ -6,7 +6,7 @@ bool shoveEnds(int id, Witness w) {
   static const Patch empty;
   View board{empty, empty};
   int l = w.layer, t = w.track * KS, a = w.along * KS;
-  int radius = (asap7::gapNm[l] + asap7::minLengthNm[l]) * KS;
+  int radius = (rule::gap[l] + rule::minLength[l]) * KS;
   for (auto ob : nearby(board, l, t, a - radius, a + radius)) {
     int owner = ob.net;
     if (owner < 0 || owner == id)

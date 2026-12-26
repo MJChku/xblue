@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "brx/polygon_fit.hpp"
 #include "brx/refinement.hpp"
 
 namespace brx {
@@ -8,20 +9,20 @@ bool needsRepair(int id, const Tree &t) {
   View board{empty, empty};
   for (auto s : t.runs) {
     int pad = LI[s.L].pad, lo = s.a - pad, hi = s.b + pad;
-    if (hi - lo < asap7::minLengthNm[s.L] * KS)
+    if (hi - lo < requiredLength(s.L, s.t, lo, hi, t.cuts))
       return true;
     // A port or cell pin can form a separate polygon of this same net.
     for (auto f : nearby(board, s.L, s.t, lo - LI[s.L].S + 1, hi + LI[s.L].S - 1))
       if (f.net == fixedOwner(id) && (f.hi < lo || f.lo > hi))
         return true;
-    int corner = asap7::cornerNm[s.L] * KS;
+    int corner = rule::corner[s.L] * KS;
     for (int d : {-1, 1}) {
       int tr = trackStep(s.L, s.t, d);
-      if (abs(tr - s.t) != asap7::pitchNm[s.L] * KS)
+      if (abs(tr - s.t) != rule::pitch[s.L] * KS)
         continue;
       for (int end : {lo, hi})
         for (auto f : nearby(board, s.L, tr, end - corner, end + corner))
-          if (asap7::facingEnds(lo - f.hi, s.L) || asap7::facingEnds(f.lo - hi, s.L))
+          if (rule::facingEnds(lo - f.hi, s.L) || rule::facingEnds(f.lo - hi, s.L))
             return true;
     }
   }

@@ -1,0 +1,94 @@
+*SPEF "ieee 1481-1999"
+*DESIGN "jog_attach"
+*DATE "20:50:42 Friday December 25, 2026"
+*VENDOR "The OpenROAD Project"
+*PROGRAM "OpenROAD"
+*VERSION "26Q1-2290-g4589d89a40"
+*DESIGN_FLOW "NAME_SCOPE LOCAL" "PIN_CAP NONE"
+*DIVIDER /
+*DELIMITER :
+*BUS_DELIMITER []
+*T_UNIT 1 NS
+*C_UNIT 1 PF
+*R_UNIT 1 OHM
+*L_UNIT 1 HENRY
+
+*NAME_MAP
+*1 pinjog0
+*2 loop
+*3 twocut
+
+*PORTS
+pinjog0_0 I
+pinjog0_1 I
+loop_0 I
+loop_1 I
+twocut_0 I
+twocut_1 I
+twocut_2 I
+
+*D_NET *1 0.000100871
+*CONN
+*P pinjog0_0 I
+*P pinjog0_1 I
+*CAP
+1 pinjog0_0 5.52945e-06
+2 pinjog0_1 0
+3 *1:10 5.04353e-05
+4 *1:4 4.49058e-05
+5 *1:10 *2:16 0
+6 *1:10 *2:27 0
+*RES
+1 pinjog0_1 *1:4 5 
+2 *1:4 *1:10 4.78572 
+3 *1:10 pinjog0_0 5.58929 
+*END
+
+*D_NET *2 0.000171784
+*CONN
+*P loop_0 I
+*P loop_1 I
+*CAP
+1 loop_0 0
+2 loop_1 0
+3 *2:37 8.46173e-06
+4 *2:33 7.48549e-06
+5 *2:31 2.71737e-05
+6 *2:27 1.56625e-05
+7 *2:16 2.68862e-05
+8 *2:12 4.69052e-05
+9 *2:10 2.73959e-05
+10 *2:4 1.18129e-05
+11 *1:10 *2:16 0
+12 *1:10 *2:27 0
+*RES
+1 loop_1 *2:4 5 
+2 *2:4 *2:10 2.51786 
+3 *2:10 *2:12 0.928572 
+4 *2:12 *2:16 4.19643 
+5 *2:16 loop_0 5 
+6 *2:12 *2:27 2.51786 
+7 *2:10 *2:31 2.39286 
+8 *2:31 *2:33 0.928572 
+9 *2:31 *2:37 1.80357 
+*END
+
+*D_NET *3 0.0001079
+*CONN
+*P twocut_1 I
+*P twocut_0 I
+*P twocut_2 I
+*CAP
+1 twocut_1 0
+2 twocut_0 3.93348e-06
+3 twocut_2 2.76472e-06
+4 *3:21 3.66954e-05
+5 *3:8 1.44897e-05
+6 *3:6 5.00164e-05
+*RES
+1 twocut_2 *3:6 5.58929 
+2 *3:6 *3:8 1.125 
+3 *3:8 twocut_0 5.58929 
+4 *3:6 *3:21 3.91072 
+5 *3:21 twocut_1 5 
+*END

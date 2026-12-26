@@ -3,7 +3,7 @@
 import json, os, re, subprocess, sys
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(root.parents[1]/"tools"))
+sys.path.insert(0,str(root/"tests"))
 os.environ.setdefault("PROBE_TILE", "3456")
 import probe
 out = root/"build/deck-probes"

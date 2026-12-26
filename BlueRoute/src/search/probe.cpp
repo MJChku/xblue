@@ -68,13 +68,13 @@ void Router::probeCands(int netId, const Req &r0, const Req &wr, const vector<PF
       int nx = nv ? e : a2, ny = nv ? a2 : e;
       long long rem2 = llabs(nx - r0.ex) + llabs(ny - r0.ey);
       long long len = llabs(e - A) + llabs(a2 - t);
-      long long sc = len + rem2 * 2 + 600;
-      if (rem2 > 40000 && Ln < 2)
-        sc += 4000;
+      long long sc = len + rem2 * 2 + DU(600);
+      if (rem2 > DU(40000) && Ln < 2)
+        sc += DU(4000);
       if (Ln == 0)
-        sc += 6000;
-      if (rem2 < 20000 && Ln >= 4)
-        sc += 3000;
+        sc += DU(6000);
+      if (rem2 < DU(20000) && Ln >= 4)
+        sc += DU(3000);
       out.push_back({sc, Ln, e});
     }
   }
@@ -140,7 +140,7 @@ bool Router::probe(Net &N, int netId, const Req &r0) {
     r.a0 = G.A;
     r.sx = cx;
     r.sy = cy;
-    r.W = 2000;
+    r.W = DU(2000);
     setWindow(r, 4000);
     if ((rem < finishRem || expansions % 4 == 1) && tryPlans(N, netId, r, 6, 300, 4)) {
       for (auto &f : st) {
@@ -153,7 +153,7 @@ bool Router::probe(Net &N, int netId, const Req &r0) {
       return true;
     }
     // prune runs that wander away
-    if (bestRem != LLONG_MAX && rem > bestRem + 60000) {
+    if (bestRem != LLONG_MAX && rem > bestRem + DU(60000)) {
       G.cands.clear();
       continue;
     }
@@ -166,10 +166,10 @@ bool Router::probe(Net &N, int netId, const Req &r0) {
       int rlo, rhi, P = LI[G.L].pad;
       if (OCC[G.L].reach(G.t, G.A, P, netId, min(wlo, G.A), max(whi, G.A), rlo, rhi)) {
         int lo = 0, hi = -1;
-        if (targ > rhi + 1000 && rhi < whi) {
+        if (targ > rhi + DU(1000) && rhi < whi) {
           lo = rhi + P;
           hi = min(targ, rhi + probeShoveLen) + P;
-        } else if (targ < rlo - 1000 && rlo > wlo) {
+        } else if (targ < rlo - DU(1000) && rlo > wlo) {
           hi = rlo - P;
           lo = max(targ, rlo - probeShoveLen) - P;
         }

@@ -41,13 +41,13 @@ bool shoveForClearance(int id, Witness w, bool respectReservations) {
   static const Patch empty;
   View board{empty, empty};
   int l = w.layer, tr = w.track * KS, a = w.along * KS,
-      radius = (asap7::minLengthNm[l] + asap7::gapNm[l]) * KS;
+      radius = (rule::minLength[l] + rule::gap[l]) * KS;
   set<int> owners;
   for (int lane : {-1, 0, 1}) {
     int t = trackStep(l, tr, lane);
     for (auto iv : nearby(board, l, t, a - radius, a + radius)) {
       int owner = isHalo(iv.net) ? iv.net - INT_MIN : iv.net;
-      if (owner >= 0 && owner != id)
+      if (owner >= 0 && owner != id && !hardNdr(owner)) // an NDR net's halos hold its rule where it is
         owners.insert(owner);
     }
   }

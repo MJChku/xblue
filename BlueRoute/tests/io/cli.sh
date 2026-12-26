@@ -9,8 +9,9 @@ cells="$root/tests/io/cells.lef"
 placed="$root/tests/io/placed.def"
 cd "$work"
 # Start the binary with no tool search path in a directory without an instance export.
+extra=()
 route() {
-  PATH=/nonexistent "$root/brx" --lef "$tech" --lef "$cells" --def "$1" --out "$2" --threads 1 --seed 701
+  PATH=/nonexistent "$root/brx" --lef "$tech" --lef "$cells" --def "$1" --out "$2" --threads 1 --seed 701 ${extra[@]+"${extra[@]}"}
 }
 route "$placed" output.def >log 2>&1
 grep -q '^\[input\] .* s, 1 nets' log
@@ -34,6 +35,13 @@ reject wrong-count.def 'expected -'
 sed 's/fixed45 N DO/noSuchVia N DO/' "$placed" >unknown-via.def
 reject unknown-via.def 'unknown fixed via noSuchVia on special net VDD'
 echo 'native CLI preservation and error handling passed'
+# Comments naming COMPONENTS and NETS before UNITS do not end the units
+# scan: the DEF tokenizer skips them.
+{ printf '# COMPONENTS are listed below the units\n'; sed 's/^DESIGN \(.*\)$/DESIGN \1 # NETS follow/' "$placed"; } >comment.def
+grep -q 'NETS follow' comment.def
+route comment.def comment-out.def >log 2>&1
+grep -q '^  + ROUTED' comment-out.def
+echo 'DEF units read past comments and quoted words'
 route "$root/tests/io/detour.def" detour.def >log 2>&1
 # Each M4 signal centerline and via landing clears the immutable vertical PG stripe.
 awk '
@@ -50,14 +58,21 @@ awk '
   END { exit (failed || segments<2) }
 ' detour.def
 echo 'IO-to-IO route clears fixed PG stripe'
-# A changed rule deck must be diagnosed before routing.
+# A rule brx does not model must be diagnosed before routing, naming the
+# rule and its layer, when the layer is in the requested routing range.
 original_tech=$tech
 awk '/^LAYER M4$/{layer=1} /^END M4$/{layer=0}
-     layer && !changed && /^[[:space:]]*SPACING /{sub(/0\.024/,"0.025"); changed=1}
+     layer && !changed && /^[[:space:]]*SPACING /{print " MINSTEP 0.01 ;"; changed=1}
      {print} END{if(!changed) exit 1}' "$tech" >changed.lef
 tech=$work/changed.lef
-reject "$placed" 'unsupported ASAP7 rule profile on M4'
+extra=(--layers M2:M7)
+reject "$placed" 'unsupported LEF rule on M4'
+grep -Fq 'MINSTEP 0.01' log
+extra=(--layers M2:M8)
+reject "$placed" 'unsupported LEF rule on M4'
 tech=$original_tech
+reject "$placed" 'unsupported LEF rule on M8'
+extra=()
 sed 's/0.054 0.018 0.054 0.171/0.055 0.018 0.054 0.171/' "$cells" >diagonal.lef
 cells=$work/diagonal.lef
 reject "$placed" 'non-Manhattan polygon on M1'

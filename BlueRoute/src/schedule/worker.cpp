@@ -18,7 +18,7 @@ Child explore(int id, unsigned seed, Phase phase, int ordinal) {
   vector<Step> history;
   long long saving = 0, peak = 0;
   const bool walk = phase == Phase::walk;
-  long long cap = walk ? max(80LL, min(cost(layouts[id]).score() / 32, 480LL)) : 0;
+  long long cap = walk ? max<long long>(rule::viaCost, min<long long>(cost(layouts[id]).score() / 32, 6 * rule::viaCost)) : 0;
   int steps = walk ? 6 : (phase == Phase::polish ? 3 : 1);
   for (int i = 0; i < steps; ++i) {
     seed = mix(seed + i + 1);
@@ -58,6 +58,9 @@ Child explore(int id, unsigned seed, Phase phase, int ordinal) {
       gain = gain + (cost(r.view.tree(net)) - cost(t));
     if ((!hot && gain.score() <= 0) || peak - saving - gain.score() > cap)
       continue;
+    // The step legalized edits over local; when edits shadow all of local,
+    // that is the board-only view speculate() would use.
+    bool whole = all_of(local.begin(), local.end(), [&](const auto &e) { return edits.count(e.first) > 0; });
     for (auto &[net, t] : edits)
       local[net] = move(t);
     history.push_back({m, gain});
@@ -65,6 +68,7 @@ Child explore(int id, unsigned seed, Phase phase, int ordinal) {
     if (saving > peak) {
       peak = saving;
       child.best = local;
+      child.bestLegal = whole;
       child.steps = history;
     }
   }

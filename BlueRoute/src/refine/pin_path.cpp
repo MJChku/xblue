@@ -51,11 +51,13 @@ bool attachPin(Tree &t, int id, int u, Cand a) {
     int d = abs(cross(s.L, p) - s.t) + max({0, s.a - along(s.L, p), along(s.L, p) - s.b});
     order.emplace_back(d, i);
   }
-  sort(order.begin(), order.end());
+  // Pairs are distinct, so the five nearest are the same as after a full sort.
+  partial_sort(order.begin(), order.begin() + min<size_t>(order.size(), 5), order.end());
   Searcher search;
   long long best = LLONG_MAX;
   vector<Seg> runs;
   vector<Via> cuts;
+  vector<Jog> jogs;
   for (size_t i = 0; i < min<size_t>(order.size(), 5); ++i) {
     auto [d, j] = order[i];
     auto s = t.runs[j];
@@ -84,6 +86,26 @@ bool attachPin(Tree &t, int id, int u, Cand a) {
       best = d;
       runs = {{0, s.t, min(a.y, alongGoal), max(a.y, alongGoal)}};
       cuts.clear();
+      jogs.clear();
+    }
+    // A wrong-way jog onto a nearby layer-0 run: no via.
+    q.kind = 0;
+    q.at = alongGoal;
+    if (!s.L && a.x != s.t && search.jogDirect(q, 0)) {
+      static const vector<int> flat{0};
+      long long price = 0;
+      vector<Seg> ss;
+      vector<Via> vv;
+      vector<Jog> jj;
+      search.emit(q, flat, [&](Seg g) { ss.push_back(g); price += g.b - g.a; },
+                  [&](Jog j) { jj.push_back(j); price += j.t2 - j.t1; },
+                  [&](int kk, int x, int y) { vv.push_back({kk, x, y}); });
+      if (price < best) {
+        best = price;
+        runs = move(ss);
+        cuts = move(vv);
+        jogs = move(jj);
+      }
     }
     for (int kind : {0, 1}) {
       q.kind = kind;
@@ -91,24 +113,20 @@ bool attachPin(Tree &t, int id, int u, Cand a) {
       const auto &plans = layerPlans(0, kind, s.L, d);
       for (size_t k = 0; k < min<size_t>(plans.size(), 8); ++k) {
         auto &plan = plans[k];
-        long long price = (plan.size() - 1 + kind) * 80 * KS;
+        long long price = (plan.size() - 1 + kind) * rule::viaCost * KS;
         if (price + d >= best || !search.run(q, plan, 40))
           continue;
         vector<Seg> ss;
         vector<Via> vv;
-        for (size_t b = 0; b < plan.size(); ++b) {
-          int l = plan[b], tr = search.t[b];
-          int lo = b ? search.t[b - 1] : a.y,
-              hi = b + 1 < plan.size() ? search.t[b + 1] : (kind ? s.t : alongGoal);
-          ss.push_back({l, tr, min(lo, hi), max(lo, hi)});
-          if (b + 1 < plan.size() || kind)
-            vv.push_back(crossing(max(l, b + 1 < plan.size() ? plan[b + 1] : s.L), l, tr, hi));
-          price += abs(hi - lo);
-        }
+        vector<Jog> jj;
+        search.emit(q, plan, [&](Seg g) { ss.push_back(g); price += g.b - g.a; },
+                    [&](Jog j) { jj.push_back(j); price += j.t2 - j.t1; },
+                    [&](int kk, int x, int y) { vv.push_back({kk, x, y}); });
         if (price < best) {
           best = price;
           runs = move(ss);
           cuts = move(vv);
+          jogs = move(jj);
         }
       }
     }
@@ -118,6 +136,7 @@ bool attachPin(Tree &t, int id, int u, Cand a) {
   t.pins[u] = a;
   t.runs.insert(t.runs.end(), runs.begin(), runs.end());
   t.cuts.insert(t.cuts.end(), cuts.begin(), cuts.end());
+  t.jogs.insert(t.jogs.end(), jogs.begin(), jogs.end());
   t.cuts.push_back({0, a.x, a.y});
   canonical(t);
   return true;

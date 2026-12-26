@@ -12,8 +12,10 @@ make -j12
 
 | Option | Meaning |
 |---|---|
-| `--lef FILE` | Repeat for the ASAP7 1× technology and cell libraries. Supply every referenced master and the calibrated named vias. |
-| `--def FILE` | Placed, uncompressed DEF in 1,000 DBU/µm with a rectangular die at the origin and preferred tracks for M2–M7. |
+| `--lef FILE` | A LEF file; repeat for each, technology LEF first. Supply every referenced master and the named vias. |
+| `--lef-dir DIR` | Instead of `--lef`: the technology LEF and the cell LEFs in DIR that the DEF uses. |
+| `--def FILE` | Placed, uncompressed DEF with a rectangular die at the origin and preferred tracks on the routing layers. |
+| `--layers B:T` | Routing layers B through T of the technology LEF. Defaults to the layer above the cell pin layer up to the last layer whose rules brx models (ASAP7: M2–M7). |
 | `--out FILE` | Routed DEF. Its parent directory must exist. The binary replaces the destination atomically after both geometry audits. |
 | `--threads N` | OpenMP worker count, 1–128 inclusive. Defaults to 16. The output does not depend on it. |
 | `--seed S` | Unsigned 32-bit seed for refinement. Defaults to 701. |
@@ -25,7 +27,7 @@ The binary opens the specified LEFs and DEF directly. The `[input]` line on stde
 
 ### Supported inputs
 
-BRX supports rectilinear LEF pins and obstructions, all eight DEF placement orientations, IO ports with separate placement transforms, multiple track patterns, and standard CTS nondefault rules. Unsupported rule changes on a routed layer fail during technology validation. Default-width signal NDRs can request soft spacing up to twice the layer width. Other NDR definitions can be preserved for fixed geometry. Applying a hard-spacing, width-changing, custom-via or minimum-cut rule to a signal reports its name and the affected net.
+BRX supports rectilinear LEF pins and obstructions, all eight DEF placement orientations, IO ports with separate placement transforms, multiple track patterns, and standard CTS nondefault rules. Unsupported rule changes on a routed layer fail during technology validation. Clock nets with a nondefault rule (OpenROAD CTS's default double width and spacing) are routed to the full rule, as TritonRoute does. Default-width signal NDRs can request soft spacing up to twice the layer width. Other NDR definitions can be preserved for fixed geometry. Applying a hard-spacing, width-changing, custom-via or minimum-cut rule to a signal reports its name and the affected net.
 
 Placed components retain their positions. Special nets retain their fixed metal, including Manhattan wires, explicit end extensions, wildcards, rectangles, rectilinear polygons and oriented via arrays. Named LEF vias, rectangular DEF vias and DEF vias generated from cut size, spacing, array dimensions, enclosures, origins and offsets are expanded for occupancy. Routing blockages and metal fills reserve routing space. Placement blockages, groups, regions, comments and net properties pass through to the output. Wide fixed metal and spacing overrides reserve conservative clearance.
 

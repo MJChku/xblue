@@ -67,6 +67,7 @@ bool legalLocalEdit(int id, Patch &edit, bool respectReservations) {
     Net net = NETS[id];
     net.segs = candidate.runs;
     net.vias = candidate.cuts;
+    net.wjogs = candidate.jogs;
     for (int u = 0; u < int(net.terms.size()); ++u) {
       auto &term = net.terms[u];
       if (term.ioL >= 0 || term.chosen < 0)

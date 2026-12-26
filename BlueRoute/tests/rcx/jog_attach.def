@@ -1,0 +1,46 @@
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN jog_attach ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( 0 0 ) ( 24000 24000 ) ;
+PINS 7 ;
+- pinjog0_0 + NET pinjog0 + DIRECTION INOUT + USE SIGNAL
+  + LAYER metal1 ( -140 -70 ) ( 140 70 ) + FIXED ( 4180 4000 ) N ;
+- pinjog0_1 + NET pinjog0 + DIRECTION INOUT + USE SIGNAL
+  + LAYER metal1 ( -140 -70 ) ( 140 70 ) + FIXED ( 3990 6400 ) N ;
+- loop_0 + NET loop + DIRECTION INOUT + USE SIGNAL
+  + LAYER metal1 ( -140 -70 ) ( 140 70 ) + FIXED ( 7790 4000 ) N ;
+- loop_1 + NET loop + DIRECTION INOUT + USE SIGNAL
+  + LAYER metal1 ( -140 -70 ) ( 140 70 ) + FIXED ( 8170 7200 ) N ;
+- twocut_0 + NET twocut + DIRECTION INOUT + USE SIGNAL
+  + LAYER metal1 ( -140 -70 ) ( 140 70 ) + FIXED ( 15580 4000 ) N ;
+- twocut_1 + NET twocut + DIRECTION INOUT + USE SIGNAL
+  + LAYER metal1 ( -140 -70 ) ( 140 70 ) + FIXED ( 15390 6400 ) N ;
+- twocut_2 + NET twocut + DIRECTION INOUT + USE SIGNAL
+  + LAYER metal1 ( -140 -70 ) ( 140 70 ) + FIXED ( 15580 4420 ) N ;
+END PINS
+NETS 3 ;
+- pinjog0 ( PIN pinjog0_0 ) ( PIN pinjog0_1 )
+  + ROUTED metal2 ( 3990 3930 ) ( 3990 6470 )
+    NEW metal2 ( 3990 4000 ) ( 4180 4000 )
+    NEW metal2 ( 4085 4210 ) RECT ( -165 -280 165 280 )
+    NEW metal1 ( 4180 4000 ) via1_4
+    NEW metal1 ( 3990 6400 ) via1_4 ;
+- loop ( PIN loop_0 ) ( PIN loop_1 )
+  + ROUTED metal2 ( 7790 3930 ) ( 7790 7270 )
+    NEW metal2 ( 8170 3930 ) ( 8170 7270 )
+    NEW metal2 ( 7790 4800 ) ( 8170 4800 )
+    NEW metal2 ( 7790 6000 ) ( 8170 6000 )
+    NEW metal1 ( 7790 4000 ) via1_4
+    NEW metal1 ( 8170 7200 ) via1_4 ;
+- twocut ( PIN twocut_0 ) ( PIN twocut_1 ) ( PIN twocut_2 )
+  + ROUTED metal2 ( 15390 3930 ) ( 15390 6470 )
+    NEW metal2 ( 15390 4000 ) ( 15580 4000 )
+    NEW metal2 ( 15390 4420 ) ( 15580 4420 )
+    NEW metal2 ( 15485 4210 ) RECT ( -165 -280 165 280 )
+    NEW metal1 ( 15580 4000 ) via1_4
+    NEW metal1 ( 15390 6400 ) via1_4
+    NEW metal1 ( 15580 4420 ) via1_4 ;
+END NETS
+END DESIGN

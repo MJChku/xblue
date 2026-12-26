@@ -5,6 +5,8 @@
 #include <stdexcept>
 
 namespace brx::io {
+// DEF database units per micron. LEF lengths convert to these units.
+inline int dbuPerMicron = 1000;
 class Reader {
   const string &text;
   string path, escaped; // escaped holds a name token with backslashes removed
@@ -22,6 +24,7 @@ public:
   void resumeAt(size_t offset);
   std::string_view peek() const { return token; }
   size_t position() const { return start; }
+  size_t lineNumber() const { return line; }
   bool eof() const { return start == text.size(); }
   [[noreturn]] void error(const string &) const;
   string take();

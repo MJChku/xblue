@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "brx/polygon_fit.hpp"
 #include "brx/fixed_tips.hpp"
 #include "brx/window_rules.hpp"
 #include "brx/physical.hpp"
@@ -56,11 +57,49 @@ int boundarySide(int track, int width, int gate, bool yAxis) {
   return 0;
 }
 
+namespace {
+// Within a worker that admits the via through its compound bounding box,
+// only the pin shapes that reach into the worker accompany the via's lower
+// pad. A pad that is then a separate polygon closer than the lower layer's
+// minimum spacing to a visible piece of its own pin is reported.
+bool partialPinConflict(const vector<array<int, 4>> &visible, array<int, 4> pad, long long spacing) {
+  vector<array<int, 4>> rects{pad};
+  rects.insert(rects.end(), visible.begin(), visible.end());
+  vector<int> parent(rects.size());
+  iota(parent.begin(), parent.end(), 0);
+  auto root = [&](int i) {
+    while (parent[i] != i)
+      i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  for (size_t i = 0; i < rects.size(); ++i)
+    for (size_t j = i + 1; j < rects.size(); ++j) {
+      auto a = rects[i], b = rects[j];
+      if (a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3])
+        parent[root(i)] = root(j);
+    }
+  for (size_t j = 1; j < rects.size(); ++j) {
+    if (root(j) == root(0))
+      continue;
+    for (size_t i = 0; i < rects.size(); ++i) {
+      if (root(i) != root(0))
+        continue;
+      auto a = rects[i], r = rects[j];
+      long long dx = max({a[0] - r[2], r[0] - a[2], 0}), dy = max({a[1] - r[3], r[1] - a[3], 0});
+      if (dx * dx + dy * dy < spacing * spacing)
+        return true;
+    }
+  }
+  return false;
+}
+} // namespace
+
 bool pinViewSafe(int id, int term, Cand a) {
   if (a.via != 0)
     return true;
   int x = a.y / KS, y = a.x / KS;
-  int side = boundarySide(x, 9, 14);
+  const int across = pinPadAcross(a.alt), along = pinPadAlong(a.alt);
+  int side = boundarySide(x, across, rule::upperPad[0]);
   if (!side)
     return true;
   int edge = edgeNear(x, false, side < 0 ? halo : -halo);
@@ -69,17 +108,20 @@ bool pinViewSafe(int id, int term, Cand a) {
     auto r = p.rect;
     if (p.terminal != term || r.layer || (side < 0 ? r.x1 > edge : r.x2 < edge))
       continue;
-    if (r.x1 <= x - 9 && r.x2 >= x + 9 && r.y1 <= y - 11 && r.y2 >= y + 11)
+    if (r.x1 <= x - across && r.x2 >= x + across && r.y1 <= y - along && r.y2 >= y + along)
       return true;
     projected.push_back({r.x1 - x, r.y1 - y, r.x2 - x, r.y2 - y});
   }
   sort(projected.begin(), projected.end());
-  // Calibrated patterns use relative geometry, independent of the master,
-  // instance, net, orientation or absolute die position.
+  // Partial pin geometries for which DRT reports a V1 short on the via
+  // tile, keyed by geometry relative to the cut (tools/
+  // calibrate_pin_access.py against paired DRT probes; the ASAP7 RVT
+  // library yields 218). Four of them have no separate piece of the pin
+  // near the pad: a single visible rectangle that the pad overlaps.
   static const set<vector<array<int, 4>>> unsafe{
 #include "brx/asap7/pin_patterns.inc"
   };
-  return !unsafe.count(projected);
+  return !unsafe.count(projected) && !partialPinConflict(projected, {-across, -along, across, along}, PIN.spacing);
 }
 
 vector<Exposed> exposedLandings(int id, const Tree &t) {
@@ -91,21 +133,21 @@ vector<Exposed> exposedLandings(int id, const Tree &t) {
       if (l < 0)
         continue;
       int tr = cross(l, v) / KS, a = along(l, v) / KS;
-      int half = l == v.k ? asap7::upperPadNm[v.k] : asap7::lowerPadNm[v.k];
-      int other = l == v.k ? asap7::lowerPadNm[v.k] : asap7::upperPadNm[v.k];
+      int half = l == v.k ? rule::upperPad[v.k] : rule::lowerPad[v.k];
+      int other = l == v.k ? rule::lowerPad[v.k] : rule::upperPad[v.k];
       // DRT selects the entire via when its opposite-layer pad meets a
-      // worker. The flush M6 variant reaches 34 nm on just one side of
-      // the M5 wire. Its lower M5 plate can then appear without that wire.
-      bool asymmetricGate = l == 3 && v.k == 4 && v.form != ViaForm::standard;
-      int side = boundarySide(tr, asap7::halfWidthNm[l], asymmetricGate ? 34 : other, LI[l].vert);
+      // worker. The flush upper variant reaches flushFar on just one side of
+      // the lower wire. Its lower plate can then appear without that wire.
+      bool asymmetricGate = l == FLUSH - 1 && v.k == FLUSH && v.form != ViaForm::standard;
+      int side = boundarySide(tr, rule::halfWidth[l], asymmetricGate ? flushFar() : other, LI[l].vert);
       if (asymmetricGate && side != (v.form == ViaForm::leftM6 ? 1 : -1))
         side = 0;
       if (!side)
         continue;
       int low = a - half, high = a + half;
-      if (l == 4 && v.k == 4 && v.form != ViaForm::standard) {
-        low = a - (v.form == ViaForm::leftM6 ? 12 : 34);
-        high = a + (v.form == ViaForm::leftM6 ? 34 : 12);
+      if (l == FLUSH && v.k == FLUSH && v.form != ViaForm::standard) {
+        low = a - (v.form == ViaForm::leftM6 ? flushNear() : flushFar());
+        high = a + (v.form == ViaForm::leftM6 ? flushFar() : flushNear());
       }
       out.push_back({l, tr, low, high, side});
     }
@@ -142,9 +184,9 @@ void indexExposed(int id, const Tree &t, bool add) {
 
 namespace {
 void corners(set<Witness> &errors, Exposed s, int tr, int low, int high, int other) {
-  int c = asap7::cornerNm[s.layer];
+  int c = rule::corner[s.layer];
   for (int end : {low, high})
-    if (asap7::shortSideKeepout(s.layer, s.low, s.high, end))
+    if (rule::shortSideKeepout(s.layer, s.low, s.high, end))
       errors.insert({s.layer, s.track, clamp(end, s.low, s.high), other});
   if (low - s.high >= 0 && low - s.high < c)
     errors.insert({s.layer, s.track, s.high, other});
@@ -159,10 +201,10 @@ set<Witness> windowErrors(int id, const Tree &t, const View &view) {
   for (size_t i = 0; i < pads.size(); ++i) {
     auto p = pads[i];
     if (i && pads[i - 1].layer == p.layer && pads[i - 1].track == p.track &&
-        !asap7::separatedEnds(p.low - pads[i - 1].high, p.layer))
+        !rule::separatedEnds(p.low - pads[i - 1].high, p.layer))
       errors.insert({p.layer, p.track, p.low, id});
-    int tr = p.track + p.inward * asap7::pitchNm[p.layer];
-    int c = asap7::cornerNm[p.layer];
+    int tr = p.track + p.inward * rule::pitch[p.layer];
+    int c = rule::corner[p.layer];
     // DRT unites a net's pin shapes and its routed wires into one polygon,
     // so touching or overlapping intervals of one owner have corners only at
     // the ends of their union. Testing each interval alone reports a superset.
@@ -185,8 +227,8 @@ set<Witness> windowErrors(int id, const Tree &t, const View &view) {
   for (auto run : t.runs) {
     int l = run.L, tr = run.t / KS;
     for (int d : {-1, 1}) {
-      int pt = tr + d * asap7::pitchNm[l];
-      if (!boundarySide(pt, asap7::halfWidthNm[l], 34, LI[l].vert))
+      int pt = tr + d * rule::pitch[l];
+      if (!boundarySide(pt, rule::halfWidth[l], viaReach, LI[l].vert))
         continue;
       auto check = [&](int owner, Exposed p) {
         if (p.layer == l && p.track == pt && p.inward == -d)
@@ -209,8 +251,8 @@ vector<Exposed> facingPads(int l, int track, int owner, const View &v) {
   vector<Exposed> out;
   int tr = track / KS;
   for (int sign : {-1, 1}) {
-    int pt = tr + sign * asap7::pitchNm[l];
-    if (boundarySide(pt, asap7::halfWidthNm[l], 34, LI[l].vert) != -sign)
+    int pt = tr + sign * rule::pitch[l];
+    if (boundarySide(pt, rule::halfWidth[l], viaReach, LI[l].vert) != -sign)
       continue;
     if (auto it = index.find({l, pt}); it != index.end())
       for (auto [id, p] : it->second)
@@ -224,14 +266,60 @@ vector<Exposed> facingPads(int l, int track, int owner, const View &v) {
   }
   return out;
 }
+int wideRequiredLength(int L, int t, int lo, int hi, const vector<Via> &cuts) {
+  const long long width = 2LL * rule::halfWidth[L];
+  // Along extents (KS) of landings wider than the wire, with their widths.
+  vector<array<int, 3>> wide;
+  for (const Via &v : cuts) {
+    if ((v.k != L && v.k != L + 1) || cross(L, v) != t)
+      continue;
+    int pad = v.k == L ? rule::upperPad[v.k] : rule::lowerPad[v.k];
+    int span = v.k == L ? rule::upperCross[v.k] : rule::lowerCross[v.k];
+    if (v.form == ViaForm::alternatePin && v.k == L) {
+      pad = ALT.upperPad;
+      span = ALT.upperCross;
+    } else if (v.form != ViaForm::standard)
+      continue;
+    int a = max(lo, along(L, v) - pad * KS), b = min(hi, along(L, v) + pad * KS);
+    if (2LL * span > width && a < b)
+      wide.push_back({a, b, 2 * span});
+  }
+  long long extra = 0;
+  if (!wide.empty()) {
+    vector<int> edges;
+    for (auto [a, b, w] : wide)
+      edges.push_back(a), edges.push_back(b);
+    sort(edges.begin(), edges.end());
+    for (size_t i = 0; i + 1 < edges.size(); ++i) {
+      int widest = 0;
+      for (auto [a, b, w] : wide)
+        if (a <= edges[i] && edges[i + 1] <= b)
+          widest = max(widest, w);
+      if (widest)
+        extra += (widest - width) * (edges[i + 1] - edges[i]);
+    }
+  }
+  return max<long long>(rule::minSize[L] * KS, rule::minLength[L] * KS - extra / width);
+}
 set<Witness> physicalErrors(int id, const Tree &t, const View &view) {
   set<Witness> errors;
+  // A cut landing facing an off-track lead's tip (padFacesLeadTip).
+  for (const auto &v : t.cuts)
+    for (int l : {v.k - 1, v.k}) {
+      if (l < 0 || l >= NL || !rule::corner[l])
+        continue;
+      int tr = cross(l, v), a = along(l, v), pad = (l == v.k ? rule::upperPad[v.k] : rule::lowerPad[v.k]) * KS;
+      if (padFacesLeadTip(l, tr, a - pad, a + pad))
+        errors.insert({l, tr / KS, a / KS, -2});
+    }
   for (auto s : t.runs) {
     int l = s.L, pad = LI[l].pad, lo = (s.a - pad) / KS, hi = (s.b + pad) / KS, tr = s.t / KS;
     auto fitted = fitFixedEnds(l,s.t,lo*KS,hi*KS);
     if (fitted.first != lo*KS) errors.insert({l,tr,lo,-2});
     if (fitted.second != hi*KS) errors.insert({l,tr,hi,-2});
-    if (hi - lo < asap7::minLengthNm[l])
+    long long jogged = t.jogs.empty() ? -1 : joggedLength(t.runs, t.jogs, s);
+    if (jogged >= 0 ? jogged < requiredLength(l, s.t, 0, 0, {})
+                    : (hi - lo) * KS < requiredLength(l, s.t, lo * KS, hi * KS, t.cuts))
       errors.insert({l, tr, (lo + hi) / 2, id});
     if (l == 0) {
       allNearby(view, l, s.t, lo * KS - LI[l].S + 1, hi * KS + LI[l].S - 1, [&](Iv q) {
@@ -240,27 +328,36 @@ set<Witness> physicalErrors(int id, const Tree &t, const View &view) {
         return true;
       });
     }
-    int c = max(asap7::cornerNm[l], asap7::minimumOverlap(l) / KS);
+    int c = max(rule::corner[l], rule::minimumOverlap(l) / KS);
     auto neighbor = [&](Iv v) {
       if (!v.physical || isHalo(v.net))
         return true;
-      if (v.net >= 0 && v.hi - v.lo >= asap7::minimumOverlap(l) &&
-          asap7::shortOverlap(l, lo * KS, hi * KS, v.lo, v.hi))
+      if (v.net >= 0 && v.hi - v.lo >= rule::minimumOverlap(l) &&
+          rule::shortOverlap(l, lo * KS, hi * KS, v.lo, v.hi))
         errors.insert({l, tr, lo * KS > v.lo ? lo : hi, v.net});
-      if (asap7::facingEnds(lo * KS - v.hi, l))
+      if (rule::facingEnds(lo * KS - v.hi, l))
         errors.insert({l, tr, lo, v.net});
-      if (asap7::facingEnds(v.lo - hi * KS, l))
+      if (rule::facingEnds(v.lo - hi * KS, l))
         errors.insert({l, tr, hi, v.net});
       return true;
     };
-    for (int sign : {-1, 1}) {
-      int nearTr = s.t + sign * asap7::pitchNm[l] * KS;
+    auto besides = [&](int nearTr) {
       if (hi - lo <= 2 * c)
         allNearby(view, l, nearTr, (lo - c) * KS, (hi + c) * KS, neighbor);
       else {
         allNearby(view, l, nearTr, (lo - c) * KS, (lo + c) * KS, neighbor);
         allNearby(view, l, nearTr, (hi - c) * KS, (hi + c) * KS, neighbor);
       }
+    };
+    for (int sign : {-1, 1}) {
+      int nearTr = s.t + sign * rule::pitch[l] * KS;
+      besides(nearTr);
+      // The grid's own neighbour track where it is not one LEF pitch away
+      // (a 37 nm M2 grid), if its wires come closer than the corner spacing.
+      // ASAP7's 45 nm FIRSTLASTPITCH step at the rails leaves 27 nm.
+      int next = gridNeighbor(l, s.t, sign);
+      if (next >= 0 && next != nearTr && abs(next - s.t) - 2 * rule::halfWidth[l] * KS < rule::corner[l] * KS)
+        besides(next);
     }
   }
   return errors;

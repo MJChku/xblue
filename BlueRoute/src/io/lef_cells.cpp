@@ -44,7 +44,7 @@ Pin readPin(Reader &r) {
     } else if (key == "USE") {
       p.use = r.take();
       r.expect(";");
-    } else if (key == "SHAPE" || key == "PROPERTY" || key.rfind("ANTENNA", 0) == 0)
+    } else if (key == "SHAPE" || key == "PROPERTY" || key == "NETEXPR" || key.rfind("ANTENNA", 0) == 0)
       r.statement();
     else
       r.error("unsupported LEF PIN attribute " + key);

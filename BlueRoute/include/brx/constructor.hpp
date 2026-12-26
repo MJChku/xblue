@@ -3,10 +3,14 @@
 #include "brx/embedding.hpp"
 void globalPlan();
 int guideRow(int, int, int, int, int), guideCol(int, int, int, int, int);
+vector<array<int, 4>> apartRuns(int id, const Net &N, const vector<char> &inTree);
+// Set only for the last repair of a net no bridge joins (completeGeometry).
+extern bool repairApart;
 struct Router {
   Searcher S;
 
   void commitPath(Net &N, int netId, const Req &r, const vector<int> &plan, const int *t);
+  bool commitJogged(Net &N, int netId, const Req &r, const vector<int> &plan);
   void addVia(Net &N, int netId, int kk, int x, int y);
 
   // ---------------------------------------------------------------- shove
@@ -64,6 +68,13 @@ struct Router {
 
   long long spent = 0, spendCap = LLONG_MAX;
   bool inRepair = false;
+  // Repair: runs of a component whose terminals are all outside the tree
+  // (joinComponents roots the tree at the driver's component). A terminal
+  // that attaches to one of them stays apart from the tree.
+  vector<array<int, 4>> apart;
+  bool isApart(const Seg &s) const {
+    return !apart.empty() && binary_search(apart.begin(), apart.end(), array<int, 4>{s.L, s.t, s.a, s.b});
+  }
   int rerootTries = 0;
   long long lastBestRem = 0;
   int lsDepth = 0;
@@ -124,6 +135,15 @@ struct Router {
   void releaseNet(int netId);
 };
 
+// Span in track pitches bounds the length of a repair, while terminal
+// count accounts for the different possible attachments to its tree.
+// Charge each terminal 32 pitches of local access search. Search allowances
+// are empirical nodes per span unit: 128 for one tree repair, 256 for a
+// bridge-assisted repair, 2048 for completion, and 4096 interval crossings
+// for the two bridge waves. The floors cover small nets with macro pins.
+inline long long repairSpan(const Net &net) {
+  return 1 + net.hpwl / min(LI[0].tp, LI[1].tp) + 32LL * net.terms.size();
+}
 bool joinComponents(int id, bool diagnose);
 void completeOpenNets(const vector<int> &order);
 void completeGeometry(const vector<int> &order);

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/moves.hpp"
+#include "brx/embedding.hpp"
 
 namespace brx {
 namespace {
@@ -8,13 +9,13 @@ namespace {
 Tree twoPin(const Request &r, const Tree &old) {
   const auto &terms = NETS[r.id].terms;
   Tree best;
-  long long limit = cost(old).score() + (r.hot ? 160 : 0);
+  long long limit = cost(old).score() + (r.hot ? 2 * rule::viaCost : 0);
   for (auto a : terms[0].refineAccess)
     for (auto b : terms[1].refineAccess) {
       if (a.via || b.via || same(a, b))
         continue;
       long long lower = (abs(a.x - b.x) + abs(a.y - b.y)) / KS;
-      if (lower + 160 > limit)
+      if (lower + 2 * rule::viaCost > limit)
         continue;
       auto tryTrack = [&](int track) {
         Tree t;
@@ -66,14 +67,74 @@ Tree twoPin(const Request &r, const Tree &old) {
     }
   return best;
 }
+// A two-pin layer-0 / layer-1 / layer-0 path whose layer-0 legs may jog
+// the wrong way around what blocks them (where the layer takes jogs).
+Tree jogTwoPin(const Request &r, const Tree &old, long long limit) {
+  const auto &terms = NETS[r.id].terms;
+  Tree best;
+  if (!jogEnable || !rule::wrongWayJogs[0] || NL < 2)
+    return best;
+  struct Pair {
+    long long d;
+    ::Cand a, b;
+  };
+  vector<Pair> pairs;
+  for (auto a : terms[0].refineAccess)
+    for (auto b : terms[1].refineAccess)
+      if (!a.via && !b.via && !same(a, b) && a.x != b.x)
+        pairs.push_back({llabs(a.x - b.x) + llabs(a.y - b.y), a, b});
+  stable_sort(pairs.begin(), pairs.end(), [](const Pair &p, const Pair &q) { return p.d < q.d; });
+  if (pairs.size() > 4)
+    pairs.resize(4);
+  static const vector<int> plan{0, 1, 0};
+  for (auto &[d, a, b] : pairs) {
+    if (d / KS + 2 * rule::viaCost > limit)
+      continue;
+    Req q{};
+    q.net = r.id;
+    q.L0 = 0, q.t0 = a.x, q.a0 = a.y, q.sx = a.x, q.sy = a.y;
+    q.kind = 0, q.Lt = 0, q.tt = b.x, q.at = b.y, q.sa = q.sb = 0, q.ex = b.x, q.ey = b.y;
+    int M = 4 * LI[1].tp;
+    q.wx0 = max(0, min(a.x, b.x) - M), q.wx1 = min(DIEX, max(a.x, b.x) + M);
+    q.wy0 = max(0, min(a.y, b.y) - M), q.wy1 = min(DIEY, max(a.y, b.y) + M);
+    q.W = LI[1].tp;
+    Searcher S;
+    static const vector<int> flat{0};
+    bool direct = S.jogDirect(q, 0);
+    if (!direct && !S.run(q, plan, 400))
+      continue;
+    Tree t;
+    t.pins = {a, b};
+    t.cuts = {{0, a.x, a.y}, {0, b.x, b.y}};
+    S.emit(q, direct ? flat : plan, [&](Seg s) { t.runs.push_back(s); }, [&](Jog j) { t.jogs.push_back(j); },
+           [&](int k, int x, int y) { t.cuts.push_back({k, x, y}); });
+    if (t.jogs.empty() || cost(t).score() > limit)
+      continue;
+    Patch trial{{r.id, move(t)}};
+    if (!legalize(r.view.base, trial))
+      continue;
+    auto price = cost(trial.begin()->second).score();
+    if (price < limit) {
+      limit = price;
+      best = move(trial.begin()->second);
+    }
+  }
+  return best;
+}
 } // namespace
 Tree buildTree(const Request &r) {
   const auto &old = r.view.tree(r.id);
   const auto &terms = NETS[r.id].terms;
   if (terms.size() == 2 && terms[0].ioL < 0 && terms[1].ioL < 0) {
     auto direct = twoPin(r, old);
-    if (!direct.runs.empty())
+    long long limit = direct.runs.empty() ? cost(old).score() + (r.hot ? 2 * rule::viaCost : 0) : cost(direct).score();
+    auto jogged = jogTwoPin(r, old, limit);
+    if (!jogged.runs.empty())
+      return jogged;
+    if (!direct.runs.empty()) {
+      markLegal();
       return direct;
+    }
   }
   int root = r.pick % terms.size();
   Tree t;
@@ -100,6 +161,8 @@ Tree buildTree(const Request &r) {
     int median = lateral[(lateral.size() - 1) / 2];
     for (int k = 0; k < 3 && t.runs.empty(); ++k) {
       int l = (vertical ? 0 : 1) + 2 * ((r.pick / 3 + k) % 3);
+      if (l >= NL)
+        continue;
       int mid = trackFloor(l, median);
       for (int j = 0; j <= 24; ++j) {
         int tr = trackStep(l, mid, (j % 2 ? 1 : -1) * ((j + 1) / 2));
@@ -122,26 +185,46 @@ Tree buildTree(const Request &r) {
   }
   vector<bool> done(terms.size());
   done[root] = !spine;
-  for (size_t k = firstSink; k < terms.size(); ++k) {
-    int sink = -1, near = INT_MAX;
+  // Attach the undone sink nearest to the tree, first by index on ties.
+  // Runs only grow or merge, so each sink's distance needs only the runs an
+  // attachment added or changed.
+  auto distance = [&](int u, Seg s) {
+    auto point = Via{0, t.pins[u].x, t.pins[u].y};
+    int a = along(s.L, point);
+    return abs(cross(s.L, point) - s.t) + max({0, s.a - a, a - s.b});
+  };
+  vector<int> nearest(terms.size(), INT_MAX);
+  auto lower = [](const vector<Seg> &runs, const vector<Seg> &old, auto f) {
+    for (auto s : runs)
+      if (!binary_search(old.begin(), old.end(), s, [](Seg x, Seg y) { return key(x) < key(y); }))
+        f(s);
+  };
+  if (firstSink < int(terms.size()))
     for (int u = 0; u < int(terms.size()); ++u)
       if (!done[u]) {
         if (terms[u].ioL >= 0)
           return {};
-        auto p = t.pins[u];
-        for (auto s : t.runs) {
-          auto point = Via{0, p.x, p.y};
-          int a = along(s.L, point);
-          int distance = abs(cross(s.L, point) - s.t) + max({0, s.a - a, a - s.b});
-          if (distance < near) {
-            near = distance;
-            sink = u;
-          }
-        }
+        for (auto s : t.runs)
+          nearest[u] = min(nearest[u], distance(u, s));
       }
+  vector<Seg> before;
+  for (size_t k = firstSink; k < terms.size(); ++k) {
+    int sink = -1, near = INT_MAX;
+    for (int u = 0; u < int(terms.size()); ++u)
+      if (!done[u] && nearest[u] < near) {
+        near = nearest[u];
+        sink = u;
+      }
+    before = t.runs;
+    sort(before.begin(), before.end(), [](Seg x, Seg y) { return key(x) < key(y); });
     if (sink < 0 || !attachPin(t, r.id, sink, t.pins[sink]))
       return {};
     done[sink] = true;
+    lower(t.runs, before, [&](Seg s) {
+      for (int u = 0; u < int(terms.size()); ++u)
+        if (!done[u])
+          nearest[u] = min(nearest[u], distance(u, s));
+    });
   }
   if (spine && !trim(t, r.id))
     return {};

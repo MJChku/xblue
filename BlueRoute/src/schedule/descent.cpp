@@ -17,44 +17,8 @@ public:
         ids.push_back(id);
   }
   double tExplore = 0, tCross = 0;
-  // Coarse bucket grid over sibling write footprints for dependency queries.
-  struct Buckets {
-    int size = 4000 * KS, nx = 1, ny = 1;
-    vector<vector<int>> cells;
-    vector<int> used;
-    void init() {
-      nx = DIEX / size + 1;
-      ny = DIEY / size + 1;
-      cells.assign(size_t(nx) * ny, {});
-    }
-    void clear() {
-      for (int u : used)
-        cells[u].clear();
-      used.clear();
-    }
-    template <class F> void each(const Box &b, F f) {
-      int x0 = max(0, b.x0 / size), x1 = min(nx - 1, max(0, b.x1 / size));
-      int y0 = max(0, b.y0 / size), y1 = min(ny - 1, max(0, b.y1 / size));
-      for (int x = x0; x <= x1; ++x)
-        for (int y = y0; y <= y1; ++y)
-          f(x * ny + y);
-    }
-    void insert(const Box &b, int i) {
-      each(b, [&](int c) {
-        if (cells[c].empty())
-          used.push_back(c);
-        cells[c].push_back(i);
-      });
-    }
-    template <class F> void query(const Box &b, F f) {
-      each(b, [&](int c) {
-        for (int j : cells[c])
-          f(j);
-      });
-    }
-  } grid;
-  vector<unsigned> mark_;
-  unsigned seen = 0;
+  CommitCosts costs;
+  DependencySearch dependencies;
   // Dirty-set scheduling: a chain after the first revisits only nets whose
   // trees lie near geometry the previous chain changed. The grid marks cells
   // under each published write footprint, widened by the move search reach.
@@ -134,10 +98,6 @@ public:
     // Siblings of one batch wait for the slowest of them, so large designs
     // use proportionally wider batches. Small designs keep 128.
     size_t batch = batchSize(ids.size());
-    if (grid.cells.empty())
-      grid.init();
-    mark_.assign(batch, 0);
-    seen = 0;
     size_t published_ = 0, outside = 0, inside[3] = {0, 0, 0};
     vector<char> touched(NETS.size());
     for (size_t base = 0; base < visits; base += batch) {
@@ -151,66 +111,47 @@ public:
         lpt[i] = {layouts[id].runs.size() + layouts[id].cuts.size(), i};
       }
       stable_sort(lpt.begin(), lpt.end(), [](auto a, auto b) { return a.first > b.first; });
-#pragma omp parallel for schedule(dynamic, 1)
-      for (int k = 0; k < n; ++k) {
-        int i = lpt[k].second;
-        int id = set[(base + i) % set.size()];
-        siblings[i] = explore(id, mix(seed + epoch * 1000003u + unsigned(base + i)), phase, base + i);
-        speculate(siblings[i]);
-      }
-      double tb = now();
-      ++epoch;
+      double tb = 0;
       // Commit in dependency levels. Child i depends on an earlier sibling j
-      // when j's writes reach i's reads; the sequential order only matters
+      // when their old or new geometry lies within reach; the sequential order only matters
       // along those edges, so each level settles in parallel against the
       // board holding every accepted lower level, then publishes in order.
-      vector<int> level(n, -1), deps;
+      vector<int> level(n, -1);
       vector<vector<int>> after(n);
       int top = -1;
-      grid.clear();
-      for (int i = 0; i < n; ++i) {
-        auto &c = siblings[i];
-        for (size_t m = 0; m < countMoves; ++m)
-          stats[m].tried += c.visits[m];
-        if (c.best.empty())
-          continue;
-        int lv = 0;
-        ++seen;
-        grid.query(c.reads, [&](int j) {
-          if (mark_[j] != seen && siblings[j].writes.meets(c.reads)) {
-            mark_[j] = seen;
-            lv = max(lv, level[j] + 1);
-            after[i].push_back(j);
-          }
-        });
-        level[i] = lv;
-        top = max(top, lv);
-        grid.insert(c.writes, i);
-      }
-      vector<vector<int>> byLevel(top + 1);
-      for (int i = 0; i < n; ++i)
-        if (level[i] >= 0)
-          byLevel[level[i]].push_back(i);
+      const auto grid = CellGrid::die();
+      vector<vector<int>> byLevel;
       vector<char> accepted(n);
-      crossTimes.levels += top + 1;
-      for (auto &members : byLevel) {
-        double s0 = now();
-        int m = int(members.size());
-#pragma omp parallel for schedule(dynamic, 1)
-        for (int k = 0; k < m; ++k) {
-          int i = members[k];
+      // One team settles and publishes every level. Settling order inside a
+      // level does not matter, so children that must legalize again start
+      // first. Publication keeps sibling order: each board structure has a
+      // single owner thread replaying its edits in that order.
+      vector<int> work;
+      int freshFrom = 0;
+      auto prepare = [&](const vector<int> &members) {
+        work.clear();
+        vector<int> fresh;
+        for (int i : members) {
           auto &c = siblings[i];
           bool stale = false;
           for (const auto &[id, t] : c.best)
             stale |= stamps[id] == epoch;
           if (stale)
             continue;
-          bool fresh = none_of(after[i].begin(), after[i].end(), [&](int j) { return accepted[j]; });
-          accepted[i] = settle(c, fresh);
+          if (none_of(after[i].begin(), after[i].end(), [&](int j) { return accepted[j]; }))
+            fresh.push_back(i);
+          else
+            work.push_back(i);
         }
-        double s1 = now();
-        for (int i : members) {
+        freshFrom = int(work.size());
+        work.insert(work.end(), fresh.begin(), fresh.end());
+      };
+      double s0 = 0;
+      // Bookkeeping of level L after its publication, then the next work list.
+      auto finish = [&](int L, double s1) {
+        for (int i : byLevel[L]) {
           auto &c = siblings[i];
+          crossTimes.escapes += !c.escaped.empty();
           if (!accepted[i])
             continue;
           commit(c, stats, stamps, epoch);
@@ -224,15 +165,118 @@ public:
             if (measureOnly && !marks[d].empty() && marks[d][set[(base + i) % set.size()]])
               ++inside[d];
         }
+        if (L < top)
+          prepare(byLevel[L + 1]);
+        double p1 = now();
         crossTimes.settle += s1 - s0;
-        crossTimes.publish += now() - s1;
+        crossTimes.publish += p1 - s1;
+        s0 = p1;
+      };
+      // One team explores, finds dependencies, settles and publishes the
+      // whole batch: on a loaded machine, every new team costs a wait for
+      // all of its threads to be scheduled.
+      const int team = omp_get_max_threads();
+      TeamBarrier sync;
+      sync.resize(team);
+      atomic<int> claimDeps{0}, claimExplore{0};
+      LevelCommit levels(costs);
+#pragma omp parallel num_threads(team)
+      {
+        unsigned T = omp_get_num_threads(), me = omp_get_thread_num();
+        if (int(T) != team) {
+          if (me == 0)
+            sync.resize(T);
+#pragma omp barrier
+        }
+        // Explore, largest first. A thread out of children counts itself
+        // idle and runs at the barrier the tasks that large trees spawn.
+        for (int k; (k = claimExplore.fetch_add(1, memory_order_relaxed)) < n;) {
+          int i = lpt[k].second;
+          int id = set[(base + i) % set.size()];
+          siblings[i] = explore(id, mix(seed + epoch * 1000003u + unsigned(base + i)), phase, base + i);
+          speculate(siblings[i]);
+        }
+        idleExplorers.fetch_add(1, memory_order_relaxed);
+#pragma omp barrier
+        // A child depends on every earlier sibling whose old or new geometry
+        // lies within reach of its own: index every child's cells, then find
+        // each child's earlier writers within one cell in parallel. Lists
+        // hold children in sibling order.
+        if (me == 0) {
+          idleExplorers.store(0, memory_order_relaxed);
+          tb = now();
+          ++epoch;
+          static const vector<size_t> none;
+          dependencies.index(grid, n, [&](int i) -> const vector<size_t> & {
+            return siblings[i].best.empty() ? none : siblings[i].cells;
+          });
+        }
+        sync.wait();
+        {
+          vector<int> seen(n, -1);
+          constexpr int chunk = 32;
+          for (int first; (first = claimDeps.fetch_add(chunk, memory_order_relaxed)) < n;)
+            for (int i = first; i < min(n, first + chunk); ++i)
+              if (!siblings[i].best.empty())
+                dependencies.find(i, siblings[i].cells, grid, seen, after[i]);
+        }
+        sync.wait();
+        if (me == 0) {
+          for (int i = 0; i < n; ++i) {
+            auto &c = siblings[i];
+            for (size_t m = 0; m < countMoves; ++m)
+              stats[m].tried += c.visits[m];
+            if (c.best.empty())
+              continue;
+            int lv = 0;
+            for (int j : after[i])
+              lv = max(lv, level[j] + 1);
+            level[i] = lv;
+            top = max(top, lv);
+          }
+          byLevel.assign(top + 1, {});
+          for (int i = 0; i < n; ++i)
+            if (level[i] >= 0)
+              byLevel[level[i]].push_back(i);
+          crossTimes.levels += top + 1;
+          if (top >= 0)
+            prepare(byLevel[0]);
+          levels.start(top, work.size(), T);
+          s0 = now();
+        }
+        sync.wait();
+        vector<Patch *> out;
+        vector<vector<BoardOp> *> outOps;
+        auto hooks = commitHooks(
+            [&](size_t k) { accepted[work[k]] = settle(siblings[work[k]], int(k) >= freshFrom); },
+            [&] { return work.size(); },
+            [&](int L) {
+              out.clear();
+              outOps.clear();
+              size_t items = 0;
+              for (int i : byLevel[L])
+                if (accepted[i]) {
+                  out.push_back(&siblings[i].best);
+                  outOps.push_back(&siblings[i].ops);
+                  items += siblings[i].ops.size();
+                }
+              return items;
+            },
+            [&] {
+              for (auto p : out)
+                publish(*p);
+            },
+            [&](int phase) { publishOwned(out, outOps, phase, T, me); }, finish, [] { return now(); },
+            [&] { sync.wait(); });
+        levels.run(T, me, hooks);
       }
       tExplore += tb - ta;
       tCross += now() - tb;
     }
     cerr << "[refine] phase " << int(phase) << " visits " << visits << " " << fixed << setprecision(3) << now() - t0
          << " s (explore " << tExplore << ", cross " << tCross << " settle " << crossTimes.settle << " levels "
-         << crossTimes.levels << " publish " << crossTimes.publish << ") accepted " << published_ << " nets "
+         << crossTimes.levels << " publish " << crossTimes.publish << " escapes " << crossTimes.escapes
+         << ") accepted " << published_ << " nets "
          << count(touched.begin(), touched.end(), 1) << "/" << set.size();
     if (measureOnly && !marks[0].empty())
       cerr << " accepted-in geo " << inside[0] << " touched " << inside[1] << " both " << inside[2];
@@ -296,6 +340,8 @@ public:
 namespace {
 // Report witnesses and stranded cut plates that survive the final V5 fit.
 void audit(const char *stage) {
+  if (anyNdr)
+    brx::ndrAudit(stage, true, true);
   {
     static const brx::Patch empty;
     brx::View view{empty, empty};
@@ -343,25 +389,44 @@ void audit(const char *stage) {
 }
 } // namespace
 void refine(unsigned seed) {
-  double t0 = now(), t;
+  double t0 = now(), t, c = cpuNow();
   auto lap = [&](const char *what) {
-    double n = now();
+    double n = now(), cn = cpuNow();
     cerr << "[time] " << what << " " << fixed << setprecision(3) << n - t << " s\n";
-    t = n;
+    cerr << "[cpu] " << what << " " << fixed << setprecision(3) << cn - c << " s\n";
+    t = n, c = cn;
   };
   t = t0;
   brx::prepareBoard();
   lap("prepareBoard");
   brx::Population(seed).run();
   lap("population");
+  if (anyNdr && getenv("BRX_NDRDBG"))
+    brx::ndrAudit("population", true);
   brx::repairEndcaps();
   lap("repairEndcaps");
+  if (anyNdr && getenv("BRX_NDRDBG"))
+    brx::ndrAudit("repairEndcaps", true);
   brx::lowerV5Branches();
   lap("lowerV5Branches");
+  if (anyNdr && getenv("BRX_NDRDBG"))
+    brx::ndrAudit("lowerV5Branches", true);
   brx::closeWindows();
   lap("closeWindows");
-  brx::fitV5Ends();
+  if (anyNdr && getenv("BRX_NDRDBG"))
+    brx::ndrAudit("closeWindows", true);
+  if (brx::fitV5Ends()) {
+    lap("fitV5Ends");
+    auto repaired = brx::closeLandings();
+    lap("closeLandings");
+    brx::refitLandings(repaired);
+  }
   lap("fitV5Ends");
+  // A V5 written as the default VIA56 is a V5.M6.AUX.2 violation that
+  // check_drc does not see: never emit one.
+  if (int left = brx::unfittedLandings())
+    throw runtime_error(to_string(left) + " V5 landing(s) cannot land flush on an M6 wire end (V5.M6.AUX.2)"
+                        " after landing closure; no default VIA56 is written");
   audit("final");
   lap("audit");
   brx::exportBoard();

@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "technology.hpp"
 #include "brx/window_rules.hpp"
+#include "brx/physical.hpp"
 #include <cassert>
 
 using namespace brx;
 int main() {
+  loadTechnology();
   configureWindows({500,600},{30,60},2000);
   assert(boundarySide(5530+11,9,14) == -1);
   assert(!boundarySide(5530+11,9,14,true));
@@ -22,7 +25,7 @@ int main() {
   auto pads = exposedLandings(0, t);
   assert(pads.size() == 2);
   assert(pads[1].low - pads[0].high == 8);
-  assert(!asap7::separatedEnds(8, 0));
+  assert(!rule::separatedEnds(8, 0));
   t.cuts.back().y = 418 * KS;
   assert(exposedLandings(0, t).size() == 1);
   configureWindows({570,570},{0,0},2000);
@@ -134,6 +137,36 @@ int main() {
     assert(!windowErrors(0, layouts[0], after).count(corner));
     assert(windowErrors(1, longer, after).empty());
     unitedCorners = false;
+  }
+  // A VIA12 whose M1 pin shows only partly inside a worker. Four calibrated
+  // geometries (an ICGx2p67DC ENA pin in N, S, FN, FS) have one visible
+  // rectangle that the pad overlaps: no separate piece of the pin is near
+  // it, yet DRT reports a V1 Cut Short on each via tile and none on the
+  // cell alone. Each is refused at the worker edge, and accepted away from
+  // it (the control). Geometry DRT accepts stays accepted at the edge.
+  {
+    configureWindows({570, 570}, {0, 0}, 2000);
+    const int across = pinPadAcross(false);
+    auto at = [&](int side) { // a cut column 10 nm inside a worker edge on the given side
+      for (int x = 8000; x < 16000; ++x)
+        if (boundarySide(x, across, rule::upperPad[0]) == side && boundarySide(x, 9, 10) == side)
+          return x;
+      assert(false);
+      return 0;
+    };
+    auto safe = [&](int x, array<int, 4> r) {
+      pinGeometry = {{{{0, x + r[0], 5000 + r[1], x + r[2], 5000 + r[3]}, 0}}};
+      return pinViewSafe(0, 0, Cand{5000 * KS, x * KS, 0});
+    };
+    const array<int, 4> unsafe[] = {{-54, -16, 9, 3}, {-54, -3, 9, 16}, {-10, -16, 53, 3}, {-10, -3, 53, 16}};
+    for (auto r : unsafe) {
+      int side = r[0] < -10 ? -1 : 1;
+      assert(!safe(at(side), r));
+      assert(safe(at(side) + 40, r) && safe(at(side) - 40, r));
+    }
+    for (auto r : {array<int, 4>{-63, 8, 9, 26}, {-9, 10, 63, 28}, {-31, -10, 9, 17}, {-10, -17, 30, 10}})
+      assert(safe(at(r[0] < -10 ? -1 : 1), r));
+    pinGeometry.clear();
   }
   cout << "Worker-boundary and via-pad regression passed\n";
 }

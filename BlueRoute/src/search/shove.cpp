@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/constructor.hpp"
+#include "brx/refinement.hpp"
 
 namespace {
 // An IO landing or direct M2 pin is a fixed contact without a routing cut.
@@ -12,7 +13,30 @@ int contact(const Term &pin, Seg run) {
     if (access.x == run.t)
       at = access.y;
   }
+  // A macro exit cut the terminal still holds (released only once the net
+  // is joined) is a contact too: it is in no run's cuts.
+  if (auto [k, x, y] = pin.macroExit; k >= 0 && (run.L == k || run.L == k - 1)) {
+    bool vert = LI[run.L].vert;
+    if ((vert ? x : y) == run.t && (vert ? y : x) >= run.a && (vert ? y : x) <= run.b)
+      return vert ? y : x;
+  }
   return at >= run.a && at <= run.b ? at : -1;
+}
+// The nested pushes of a shove leave the indices of its own runs valid. A
+// stale index would move another run's track (or one past the end) while the
+// occupancy and the cuts move to the new track: the run left behind keeps
+// its metal without an occupancy entry, and a later wire shorts to it.
+void checkFrame(int net, int si, Seg s, const vector<int> &ps, const vector<array<int, 2>> &lifted) {
+  const auto &segs = NETS[net].segs;
+  bool ok = si >= 0 && si < int(segs.size()) && segs[si].L == s.L && segs[si].t == s.t && segs[si].a == s.a &&
+            segs[si].b == s.b;
+  for (size_t q = 0; ok && q < ps.size(); ++q)
+    ok = ps[q] < int(segs.size()) && segs[ps[q]].L == lifted[q][0] && segs[ps[q]].t == lifted[q][1];
+  if (!ok) {
+    fprintf(stderr, "brx: shove of %s lost run %d (L%d t%d %d-%d): its runs changed under the shove\n",
+            NETS[net].name.c_str(), si, s.L, s.t / KS, s.a / KS, s.b / KS);
+    abort();
+  }
 }
 } // namespace
 int Router::findSeg(int Bid, int L, int t, int lo, int hi) {
@@ -31,6 +55,15 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
   Net &B = NETS[Bid];
   if (!critShoveOK && B.crit)
     return false; // clock/enable/critical nets are not shoved (until the last repair passes)
+  if (Bid < int(frozenNets.size()) && frozenNets[Bid])
+    return false; // its halo is lifted: its claims hold only for this geometry
+  // A net holding wrong-way jogs moves only runs no jog joins, without
+  // merging (its jogs keep the indices of their runs).
+  const bool jogged = !B.wjogs.empty();
+  auto jogOn = [&](const Seg &q) {
+    return any_of(B.wjogs.begin(), B.wjogs.end(),
+                  [&](const Jog &j) { return j.L == q.L && q.t >= j.t1 && q.t <= j.t2 && j.a >= q.a && j.a <= q.b; });
+  };
   // A push from a nested shove can come back to a net whose outer frame
   // holds indices into its runs (si, ps). That call must not merge: the
   // merge reorders and shortens B.segs, and the outer frame would then move
@@ -54,7 +87,7 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
         Seg q = B.segs[j];
         if (q.L != a.L || q.t != a.t || q.a > a.b + 2 * pd || q.b < a.a - 2 * pd)
           continue;
-        if (reentered)
+        if (jogged || reentered)
           return false;
         int na = min(a.a, q.a), nb = max(a.b, q.b);
         OCC[a.L].del(a.t, a.a - pd, a.b + pd, Bid);
@@ -75,6 +108,8 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
     }
   }
   Seg s = B.segs[si];
+  if (jogged && jogOn(s))
+    return false;
   int L = s.L, pad = LI[L].pad;
   bool vert = LI[L].vert;
   vector<int> vs;
@@ -141,6 +176,11 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
         na = min(na, at);
         nb = max(nb, at);
       }
+    for (const Jog &g : B.wjogs)
+      if (g.L == p.L && p.t >= g.t1 && p.t <= g.t2 && g.a >= p.a && g.a <= p.b) {
+        na = min(na, g.a);
+        nb = max(nb, g.a);
+      }
     // keep contact with own overlapping segments on the same track
     for (int j2 = 0; j2 < (int)B.segs.size(); j2++) {
       if (j2 == j || j2 == si)
@@ -157,6 +197,10 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
       (void)c1;
     }
   };
+  // the perpendiculars' layer and track, for checkFrame
+  vector<array<int, 2>> lifted;
+  for (int j : ps)
+    lifted.push_back({B.segs[j].L, B.segs[j].t});
   // lift the old geometry
   OCC[L].del(s.t, s.a - pad, s.b + pad, Bid);
   for (int j : ps) {
@@ -242,6 +286,7 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
       if (!ok)
         continue;
       // apply
+      checkFrame(Bid, si, s, ps, lifted);
       B.segs[si].t = tn;
       OCC[L].add(tn, s.a - pad, s.b + pad, Bid);
       for (size_t q = 0; q < ps.size(); q++) {
@@ -258,6 +303,9 @@ bool Router::shoveSeg(int Bid, int si, const Forbid &f, int maxStep, int dirOnly
           v.y = tn;
         CUT[v.k].add(v.x, v.y, Bid);
       }
+      // an NDR net's halos follow its metal (the new track kept its rule)
+      if (hardNdr(Bid))
+        brx::reclaimNdrHalos(Bid);
       done = true;
       break;
     }

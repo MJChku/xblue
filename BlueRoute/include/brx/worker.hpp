@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #pragma once
 #include "brx/moves.hpp"
+#include "brx/commit_cells.hpp"
 namespace brx {
 #define INDEX(n) n##Index,
 enum MoveIndex { BRX_MOVES(INDEX) countMoves };
@@ -40,7 +41,16 @@ struct Child {
   // no earlier sibling of the batch published inside the read footprint.
   Patch legal;
   bool legalOk = false;
+  // best is exactly a patch that passed legalize against the board alone.
+  bool bestLegal = false;
   Box reads, writes;
+  // Sorted reach-sized grid cells holding the geometry of reads and writes.
+  vector<size_t> cells;
+  // Board edits that publishing best makes, kept current by speculate and settle.
+  vector<BoardOp> ops;
+  // Cells of best that settle's legalize moved outside cells; settle then
+  // rejects the child.
+  vector<size_t> escaped;
 };
 enum class Phase { buildTrees, straighten, walk, polish };
 unsigned mix(unsigned);
@@ -50,6 +60,8 @@ Box treeBox(const Tree &);
 struct CrossTimes {
   double settle = 0, publish = 0;
   long fallbacks = 0, levels = 0;
+  // Children settle rejected because their geometry left their cells.
+  long escapes = 0;
 };
 extern CrossTimes crossTimes;
 bool settle(Child &, bool fresh);

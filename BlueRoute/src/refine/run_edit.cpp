@@ -52,6 +52,18 @@ bool relocate(Tree &t, int id, int index, int l, int track, bool local = false) 
 }
 } // namespace
 bool trim(Tree &t, int id) {
+  // Only IO terminals (ioL >= 0) can be ports of a run: find them once.
+  const auto &terms = NETS[id].terms;
+  const Term *io[4];
+  int ios = 0;
+  bool many = false;
+  for (const auto &p : terms)
+    if (p.ioL >= 0) {
+      if (ios < 4)
+        io[ios++] = &p;
+      else
+        many = true;
+    }
   for (auto &s : t.runs) {
     int lo = INT_MAX, hi = INT_MIN;
     auto touch = [&](int a) {
@@ -61,9 +73,17 @@ bool trim(Tree &t, int id) {
     for (auto c : t.cuts)
       if (lands(s, c))
         touch(along(s.L, c));
-    for (const auto &p : NETS[id].terms)
-      if (port(s, p))
-        touch(p.ioa);
+    if (many) {
+      for (const auto &p : terms)
+        if (port(s, p))
+          touch(p.ioa);
+    } else
+      for (int i = 0; i < ios; ++i)
+        if (port(s, *io[i]))
+          touch(io[i]->ioa);
+    for (auto j : t.jogs)
+      if (j.L == s.L && (j.t1 == s.t || j.t2 == s.t) && contains(s, j.a))
+        touch(j.a);
     if (hi < lo)
       return false;
     s.a = lo;

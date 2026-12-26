@@ -3,17 +3,25 @@
 #include "brx/refinement.hpp"
 
 namespace brx {
+// The next grid track beside track t on side `sign` (-1 if none).
+inline int gridNeighbor(int l, int t, int sign) {
+  const auto &v = TRK[l];
+  auto it = sign > 0 ? upper_bound(v.begin(), v.end(), t) : lower_bound(v.begin(), v.end(), t);
+  if (sign > 0 ? it == v.end() : it == v.begin())
+    return -1;
+  return sign > 0 ? *it : *prev(it);
+}
 inline pair<int, int> metalSpan(int l, Via cut) {
   int a = along(l, cut), pad = LI[l].pad;
-  if (l == 4 && cut.k == 4 && cut.form != ViaForm::standard)
-    return cut.form == ViaForm::leftM6 ? make_pair(a - 12 * KS, a + 34 * KS)
-                                       : make_pair(a - 34 * KS, a + 12 * KS);
+  if (l == FLUSH && cut.k == FLUSH && cut.form != ViaForm::standard)
+    return cut.form == ViaForm::leftM6 ? make_pair(a - flushNear() * KS, a + flushFar() * KS)
+                                       : make_pair(a - flushFar() * KS, a + flushNear() * KS);
   return {a - pad, a + pad};
 }
 inline bool coversLanding(Seg s, int l, Via cut) {
   if (s.L != l || s.t != cross(l, cut))
     return false;
-  if (l != 4 || cut.k != 4 || cut.form == ViaForm::standard)
+  if (l != FLUSH || cut.k != FLUSH || cut.form == ViaForm::standard)
     return contains(s, along(l, cut));
   auto [lo, hi] = metalSpan(l, cut);
   return s.a - LI[l].pad <= lo && s.b + LI[l].pad >= hi;
@@ -80,6 +88,18 @@ bool allNearby(const View &view, int l, int track, int low, int high, Predicate 
           return false;
       }
     }
+    // Jog pads on this track that no run of the tree covers.
+    for (const Jog &j : t.jogs) {
+      int lo = j.a - LI[l].pad, hi = j.a + LI[l].pad;
+      if (j.L != l || track < j.t1 || track > j.t2 || hi < low || lo > high)
+        continue;
+      bool onTrack = false;
+      jogTracks(j, [&](int tr) { onTrack |= tr == track; });
+      if (!onTrack || any_of(t.runs.begin(), t.runs.end(), [&](const Seg &s) { return runAt(s, l, track, j.a); }))
+        continue;
+      if (!accept(Iv{lo, hi, id}))
+        return false;
+    }
     if (canonical)
       return true;
     for (auto c : t.cuts) {
@@ -96,9 +116,22 @@ bool allNearby(const View &view, int l, int track, int low, int high, Predicate 
   for (const auto &[id, tree] : view.base)
     if (!view.candidate.count(id) && !checkTree(id, tree, false))
       return false;
-  for (const auto &[id, tree] : view.candidate)
-    if (!checkTree(id, tree, view.canonicalCandidates))
-      return false;
+  for (const auto &[id, tree] : view.candidate) {
+    if (!view.candidateTracks || view.canonicalCandidates) {
+      if (!checkTree(id, tree, view.canonicalCandidates))
+        return false;
+      continue;
+    }
+    if (id == ignoreOwner)
+      continue;
+    auto [first, last] = view.candidateTracks->at(id, l, track);
+    for (auto it = first; it != last; ++it)
+      if (it->hi >= low && it->lo <= high && !accept(*it))
+        return false;
+  }
   return true;
 }
+// Whether net id's metal [lo, hi] on (l, track) keeps id's NDR spacing (a
+// hard rule) to the other nets' metal in view, outside its tapers.
+bool ndrFits(int id, int l, int track, int lo, int hi, const View &view);
 } // namespace brx

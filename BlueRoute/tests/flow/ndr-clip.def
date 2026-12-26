@@ -1,0 +1,767 @@
+# NDR regression fixture: the lower-left 20 um x 20 um of the corpus case
+# BRU_f_up1_evr (ASAP7), cut with only its components and the nets with two
+# or more pins among them. 13 CTS_NDR clock nets (2x spacing) among signal nets.
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN bd_BRU ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 20000 20000 ) ;
+ROW ROW_0 asap7sc7p5t 4050 4050 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_1 asap7sc7p5t 4050 4320 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_2 asap7sc7p5t 4050 4590 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_3 asap7sc7p5t 4050 4860 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_4 asap7sc7p5t 4050 5130 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_5 asap7sc7p5t 4050 5400 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_6 asap7sc7p5t 4050 5670 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_7 asap7sc7p5t 4050 5940 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_8 asap7sc7p5t 4050 6210 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_9 asap7sc7p5t 4050 6480 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_10 asap7sc7p5t 4050 6750 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_11 asap7sc7p5t 4050 7020 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_12 asap7sc7p5t 4050 7290 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_13 asap7sc7p5t 4050 7560 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_14 asap7sc7p5t 4050 7830 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_15 asap7sc7p5t 4050 8100 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_16 asap7sc7p5t 4050 8370 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_17 asap7sc7p5t 4050 8640 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_18 asap7sc7p5t 4050 8910 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_19 asap7sc7p5t 4050 9180 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_20 asap7sc7p5t 4050 9450 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_21 asap7sc7p5t 4050 9720 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_22 asap7sc7p5t 4050 9990 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_23 asap7sc7p5t 4050 10260 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_24 asap7sc7p5t 4050 10530 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_25 asap7sc7p5t 4050 10800 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_26 asap7sc7p5t 4050 11070 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_27 asap7sc7p5t 4050 11340 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_28 asap7sc7p5t 4050 11610 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_29 asap7sc7p5t 4050 11880 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_30 asap7sc7p5t 4050 12150 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_31 asap7sc7p5t 4050 12420 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_32 asap7sc7p5t 4050 12690 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_33 asap7sc7p5t 4050 12960 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_34 asap7sc7p5t 4050 13230 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_35 asap7sc7p5t 4050 13500 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_36 asap7sc7p5t 4050 13770 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_37 asap7sc7p5t 4050 14040 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_38 asap7sc7p5t 4050 14310 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_39 asap7sc7p5t 4050 14580 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_40 asap7sc7p5t 4050 14850 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_41 asap7sc7p5t 4050 15120 FS DO 221 BY 1 STEP 54 0 ;
+ROW ROW_42 asap7sc7p5t 4050 15390 N DO 221 BY 1 STEP 54 0 ;
+ROW ROW_43 asap7sc7p5t 4050 15660 FS DO 221 BY 1 STEP 54 0 ;
+TRACKS X 116 DO 249 STEP 80 LAYER Pad ;
+TRACKS Y 116 DO 249 STEP 80 LAYER Pad ;
+TRACKS X 116 DO 249 STEP 80 LAYER M9 ;
+TRACKS Y 116 DO 249 STEP 80 LAYER M9 ;
+TRACKS X 116 DO 249 STEP 80 LAYER M8 ;
+TRACKS Y 116 DO 249 STEP 80 LAYER M8 ;
+TRACKS X 16 DO 313 STEP 64 LAYER M7 ;
+TRACKS Y 16 DO 313 STEP 64 LAYER M7 ;
+TRACKS X 60 DO 416 STEP 48 LAYER M6 ;
+TRACKS Y 16 DO 313 STEP 64 LAYER M6 ;
+TRACKS X 12 DO 417 STEP 48 LAYER M5 ;
+TRACKS Y 12 DO 417 STEP 48 LAYER M5 ;
+TRACKS X 45 DO 555 STEP 36 LAYER M4 ;
+TRACKS Y 12 DO 417 STEP 48 LAYER M4 ;
+TRACKS X 9 DO 556 STEP 36 LAYER M3 ;
+TRACKS Y 9 DO 556 STEP 36 LAYER M3 ;
+TRACKS X 9 DO 556 STEP 36 LAYER M2 ;
+TRACKS X 9 DO 556 STEP 36 LAYER M2 ;
+TRACKS X 9 DO 556 STEP 36 LAYER M2 ;
+TRACKS X 9 DO 556 STEP 36 LAYER M2 ;
+TRACKS X 9 DO 556 STEP 36 LAYER M2 ;
+TRACKS X 9 DO 556 STEP 36 LAYER M2 ;
+TRACKS X 9 DO 556 STEP 36 LAYER M2 ;
+TRACKS Y 45 DO 74 STEP 270 LAYER M2 ;
+TRACKS Y 81 DO 74 STEP 270 LAYER M2 ;
+TRACKS Y 117 DO 74 STEP 270 LAYER M2 ;
+TRACKS Y 153 DO 74 STEP 270 LAYER M2 ;
+TRACKS Y 189 DO 74 STEP 270 LAYER M2 ;
+TRACKS Y 225 DO 74 STEP 270 LAYER M2 ;
+TRACKS Y 270 DO 74 STEP 270 LAYER M2 ;
+TRACKS X 9 DO 556 STEP 36 LAYER M1 ;
+TRACKS Y 9 DO 556 STEP 36 LAYER M1 ;
+NONDEFAULTRULES 7 ;
+    - CTS_NDR_40
+      + LAYER M1 WIDTH 18 SPACING 36
+      + LAYER M2 WIDTH 18 SPACING 36
+      + LAYER M3 WIDTH 18 SPACING 36
+      + LAYER M4 WIDTH 24 SPACING 48
+      + LAYER M5 WIDTH 24 SPACING 48
+      + LAYER M6 WIDTH 32 SPACING 64
+      + LAYER M7 WIDTH 32 SPACING 64
+      + LAYER M8 WIDTH 40 SPACING 80
+      + LAYER M9 WIDTH 40 SPACING 80
+      + LAYER Pad WIDTH 40 SPACING 4000
+    ;
+    - CTS_NDR_42
+      + LAYER M1 WIDTH 18 SPACING 36
+      + LAYER M2 WIDTH 18 SPACING 36
+      + LAYER M3 WIDTH 18 SPACING 36
+      + LAYER M4 WIDTH 24 SPACING 48
+      + LAYER M5 WIDTH 24 SPACING 48
+      + LAYER M6 WIDTH 32 SPACING 64
+      + LAYER M7 WIDTH 32 SPACING 64
+      + LAYER M8 WIDTH 40 SPACING 80
+      + LAYER M9 WIDTH 40 SPACING 80
+      + LAYER Pad WIDTH 40 SPACING 4000
+    ;
+    - CTS_NDR_46
+      + LAYER M1 WIDTH 18 SPACING 36
+      + LAYER M2 WIDTH 18 SPACING 36
+      + LAYER M3 WIDTH 18 SPACING 36
+      + LAYER M4 WIDTH 24 SPACING 48
+      + LAYER M5 WIDTH 24 SPACING 48
+      + LAYER M6 WIDTH 32 SPACING 64
+      + LAYER M7 WIDTH 32 SPACING 64
+      + LAYER M8 WIDTH 40 SPACING 80
+      + LAYER M9 WIDTH 40 SPACING 80
+      + LAYER Pad WIDTH 40 SPACING 4000
+    ;
+    - CTS_NDR_47
+      + LAYER M1 WIDTH 18 SPACING 36
+      + LAYER M2 WIDTH 18 SPACING 36
+      + LAYER M3 WIDTH 18 SPACING 36
+      + LAYER M4 WIDTH 24 SPACING 48
+      + LAYER M5 WIDTH 24 SPACING 48
+      + LAYER M6 WIDTH 32 SPACING 64
+      + LAYER M7 WIDTH 32 SPACING 64
+      + LAYER M8 WIDTH 40 SPACING 80
+      + LAYER M9 WIDTH 40 SPACING 80
+      + LAYER Pad WIDTH 40 SPACING 4000
+    ;
+    - CTS_NDR_66
+      + LAYER M1 WIDTH 18 SPACING 36
+      + LAYER M2 WIDTH 18 SPACING 36
+      + LAYER M3 WIDTH 18 SPACING 36
+      + LAYER M4 WIDTH 24 SPACING 48
+      + LAYER M5 WIDTH 24 SPACING 48
+      + LAYER M6 WIDTH 32 SPACING 64
+      + LAYER M7 WIDTH 32 SPACING 64
+      + LAYER M8 WIDTH 40 SPACING 80
+      + LAYER M9 WIDTH 40 SPACING 80
+      + LAYER Pad WIDTH 40 SPACING 4000
+    ;
+    - CTS_NDR_67
+      + LAYER M1 WIDTH 18 SPACING 36
+      + LAYER M2 WIDTH 18 SPACING 36
+      + LAYER M3 WIDTH 18 SPACING 36
+      + LAYER M4 WIDTH 24 SPACING 48
+      + LAYER M5 WIDTH 24 SPACING 48
+      + LAYER M6 WIDTH 32 SPACING 64
+      + LAYER M7 WIDTH 32 SPACING 64
+      + LAYER M8 WIDTH 40 SPACING 80
+      + LAYER M9 WIDTH 40 SPACING 80
+      + LAYER Pad WIDTH 40 SPACING 4000
+    ;
+    - CTS_NDR_83
+      + LAYER M1 WIDTH 18 SPACING 36
+      + LAYER M2 WIDTH 18 SPACING 36
+      + LAYER M3 WIDTH 18 SPACING 36
+      + LAYER M4 WIDTH 24 SPACING 48
+      + LAYER M5 WIDTH 24 SPACING 48
+      + LAYER M6 WIDTH 32 SPACING 64
+      + LAYER M7 WIDTH 32 SPACING 64
+      + LAYER M8 WIDTH 40 SPACING 80
+      + LAYER M9 WIDTH 40 SPACING 80
+      + LAYER Pad WIDTH 40 SPACING 4000
+    ;
+END NONDEFAULTRULES
+
+COMPONENTS 318 ;
+    - PHY_EDGE_ROW_0_Left_128 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 4050 ) N ;
+    - PHY_EDGE_ROW_10_Left_138 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 6750 ) N ;
+    - PHY_EDGE_ROW_11_Left_139 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 7020 ) FS ;
+    - PHY_EDGE_ROW_12_Left_140 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 7290 ) N ;
+    - PHY_EDGE_ROW_13_Left_141 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 7560 ) FS ;
+    - PHY_EDGE_ROW_14_Left_142 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 7830 ) N ;
+    - PHY_EDGE_ROW_15_Left_143 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 8100 ) FS ;
+    - PHY_EDGE_ROW_16_Left_144 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 8370 ) N ;
+    - PHY_EDGE_ROW_17_Left_145 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 8640 ) FS ;
+    - PHY_EDGE_ROW_18_Left_146 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 8910 ) N ;
+    - PHY_EDGE_ROW_19_Left_147 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 9180 ) FS ;
+    - PHY_EDGE_ROW_1_Left_129 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 4320 ) FS ;
+    - PHY_EDGE_ROW_20_Left_148 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 9450 ) N ;
+    - PHY_EDGE_ROW_21_Left_149 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 9720 ) FS ;
+    - PHY_EDGE_ROW_22_Left_150 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 9990 ) N ;
+    - PHY_EDGE_ROW_23_Left_151 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 10260 ) FS ;
+    - PHY_EDGE_ROW_24_Left_152 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 10530 ) N ;
+    - PHY_EDGE_ROW_25_Left_153 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 10800 ) FS ;
+    - PHY_EDGE_ROW_26_Left_154 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 11070 ) N ;
+    - PHY_EDGE_ROW_27_Left_155 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 11340 ) FS ;
+    - PHY_EDGE_ROW_28_Left_156 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 11610 ) N ;
+    - PHY_EDGE_ROW_29_Left_157 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 11880 ) FS ;
+    - PHY_EDGE_ROW_2_Left_130 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 4590 ) N ;
+    - PHY_EDGE_ROW_30_Left_158 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 12150 ) N ;
+    - PHY_EDGE_ROW_31_Left_159 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 12420 ) FS ;
+    - PHY_EDGE_ROW_32_Left_160 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 12690 ) N ;
+    - PHY_EDGE_ROW_33_Left_161 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 12960 ) FS ;
+    - PHY_EDGE_ROW_34_Left_162 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 13230 ) N ;
+    - PHY_EDGE_ROW_35_Left_163 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 13500 ) FS ;
+    - PHY_EDGE_ROW_36_Left_164 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 13770 ) N ;
+    - PHY_EDGE_ROW_37_Left_165 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 14040 ) FS ;
+    - PHY_EDGE_ROW_38_Left_166 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 14310 ) N ;
+    - PHY_EDGE_ROW_39_Left_167 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 14580 ) FS ;
+    - PHY_EDGE_ROW_3_Left_131 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 4860 ) FS ;
+    - PHY_EDGE_ROW_40_Left_168 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 14850 ) N ;
+    - PHY_EDGE_ROW_41_Left_169 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 15120 ) FS ;
+    - PHY_EDGE_ROW_42_Left_170 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 15390 ) N ;
+    - PHY_EDGE_ROW_43_Left_171 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 15660 ) FS ;
+    - PHY_EDGE_ROW_4_Left_132 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 5130 ) N ;
+    - PHY_EDGE_ROW_5_Left_133 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 5400 ) FS ;
+    - PHY_EDGE_ROW_6_Left_134 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 5670 ) N ;
+    - PHY_EDGE_ROW_7_Left_135 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 5940 ) FS ;
+    - PHY_EDGE_ROW_8_Left_136 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 6210 ) N ;
+    - PHY_EDGE_ROW_9_Left_137 TAPCELL_ASAP7_75t_R + SOURCE DIST + FIXED ( 4050 6480 ) FS ;
+    - clkbuf_0_f_up0_gck_0_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 12852 9450 ) N ;
+    - clkbuf_0_f_up0_gck_1_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 12906 9180 ) FS ;
+    - clkbuf_0_f_up0_gck_27_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13878 8100 ) FS ;
+    - clkbuf_0_f_up0_gck_28_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13986 6480 ) FS ;
+    - clkbuf_0_f_up0_gck_31_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13392 8370 ) N ;
+    - clkbuf_0_f_up0_gck_5_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 12312 9990 ) N ;
+    - clkbuf_1_0__f_f_up0_gck_0_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13014 8370 ) N ;
+    - clkbuf_1_0__f_f_up0_gck_1_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13014 7830 ) N ;
+    - clkbuf_1_0__f_f_up0_gck_27_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13986 7560 ) FS ;
+    - clkbuf_1_0__f_f_up0_gck_28_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13446 6210 ) N ;
+    - clkbuf_1_0__f_f_up0_gck_29_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13230 6480 ) FS ;
+    - clkbuf_1_0__f_f_up0_gck_31_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13338 7290 ) N ;
+    - clkbuf_1_0__f_f_up0_gck_5_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 12582 8910 ) N ;
+    - clkbuf_1_1__f_f_up0_gck_0_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13608 10260 ) FS ;
+    - clkbuf_1_1__f_f_up0_gck_1_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13608 9450 ) N ;
+    - clkbuf_1_1__f_f_up0_gck_27_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13878 8640 ) FS ;
+    - clkbuf_1_1__f_f_up0_gck_31_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13230 9450 ) N ;
+    - clkbuf_1_1__f_f_up0_gck_5_ BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13446 11070 ) N ;
+    - clkbuf_2_0__f_f_up0_w2 BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 11340 14850 ) N ;
+    - clkbuf_3_0__f_qrd_up0 BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 10854 11340 ) FS ;
+    - clkbuf_3_1__f_qrd_up0 BUFx4_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13770 14040 ) FS ;
+    - clkload19 BUFx8_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13338 10800 ) FS ;
+    - clkload20 BUFx8_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13878 9720 ) FS ;
+    - clkload22 BUFx8_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13932 8910 ) N ;
+    - clkload30 BUFx8_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13608 10530 ) N ;
+    - clkload31 BUFx8_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13986 10800 ) FS ;
+    - clkload60 INVx3_ASAP7_75t_R + SOURCE TIMING + PLACED ( 13770 13770 ) N ;
+    - g1573 XOR2x2_ASAP7_75t_R + PLACED ( 8100 8910 ) N ;
+    - g1574 XOR2x2_ASAP7_75t_R + PLACED ( 8532 8100 ) FS ;
+    - g1599 AO22x1_ASAP7_75t_R + PLACED ( 13824 6210 ) N ;
+    - g1600 AO22x1_ASAP7_75t_R + PLACED ( 13932 5400 ) FS ;
+    - g1602 AO222x2_ASAP7_75t_R + PLACED ( 13770 8370 ) N ;
+    - g1603 OR4x1_ASAP7_75t_R + PLACED ( 13608 6480 ) FS ;
+    - g1636 AO222x2_ASAP7_75t_R + PLACED ( 13716 7290 ) N ;
+    - g1650 AO22x1_ASAP7_75t_R + PLACED ( 13500 9990 ) N ;
+    - g1651 AO22x1_ASAP7_75t_R + PLACED ( 13500 4590 ) N ;
+    - g1652 AO22x1_ASAP7_75t_R + PLACED ( 12852 10800 ) FS ;
+    - g1653 AO222x2_ASAP7_75t_R + PLACED ( 13284 11610 ) N ;
+    - g1654 OR4x1_ASAP7_75t_R + PLACED ( 13500 9720 ) FS ;
+    - g1667 AO22x1_ASAP7_75t_R + PLACED ( 12690 6210 ) N ;
+    - g1668 AO22x1_ASAP7_75t_R + PLACED ( 12420 4590 ) N ;
+    - g1669 AO22x1_ASAP7_75t_R + PLACED ( 11664 5670 ) N ;
+    - g1670 AO222x2_ASAP7_75t_R + PLACED ( 12204 7830 ) N ;
+    - g1671 OR4x1_ASAP7_75t_R + PLACED ( 13014 5940 ) FS ;
+    - g1701 AO22x1_ASAP7_75t_R + PLACED ( 12744 7290 ) N ;
+    - g1702 AO22x1_ASAP7_75t_R + PLACED ( 12366 5400 ) FS ;
+    - g1703 AO22x1_ASAP7_75t_R + PLACED ( 11880 7290 ) N ;
+    - g1704 AO222x2_ASAP7_75t_R + PLACED ( 12204 8640 ) FS ;
+    - g1705 OR4x1_ASAP7_75t_R + PLACED ( 12690 6480 ) FS ;
+    - g2043 INVx1_ASAP7_75t_R + PLACED ( 10314 11880 ) FS ;
+    - g2044 INVx1_ASAP7_75t_R + PLACED ( 11988 12690 ) N ;
+    - g2046 INVx1_ASAP7_75t_R + PLACED ( 13608 14040 ) FS ;
+    - g2047 INVx1_ASAP7_75t_R + PLACED ( 8586 13500 ) FS ;
+    - g2048 INVx1_ASAP7_75t_R + PLACED ( 8424 15660 ) FS ;
+    - g2050 INVx1_ASAP7_75t_R + PLACED ( 10476 14850 ) N ;
+    - g2071 INVx1_ASAP7_75t_R + PLACED ( 10908 8640 ) FS ;
+    - g2072 INVx1_ASAP7_75t_R + PLACED ( 9666 8370 ) N ;
+    - g2073 INVx1_ASAP7_75t_R + PLACED ( 8370 8640 ) FS ;
+    - g2074 INVx1_ASAP7_75t_R + PLACED ( 8586 8640 ) FS ;
+    - g2075 INVx1_ASAP7_75t_R + PLACED ( 9558 7560 ) FS ;
+    - g2076 INVx1_ASAP7_75t_R + PLACED ( 10584 8100 ) FS ;
+    - g2080 INVx1_ASAP7_75t_R + PLACED ( 8640 12690 ) N ;
+    - g2081 INVx1_ASAP7_75t_R + PLACED ( 13608 15120 ) FS ;
+    - g2102 INVx1_ASAP7_75t_R + PLACED ( 13338 11880 ) FS ;
+    - g2103 INVx1_ASAP7_75t_R + PLACED ( 11124 7560 ) FS ;
+    - g2104 INVx1_ASAP7_75t_R + PLACED ( 10800 7020 ) FS ;
+    - g2105 INVx1_ASAP7_75t_R + PLACED ( 9990 7290 ) N ;
+    - g2106 INVx1_ASAP7_75t_R + PLACED ( 8910 7020 ) FS ;
+    - g2107 INVx1_ASAP7_75t_R + PLACED ( 7722 12150 ) N ;
+    - g2108 INVx1_ASAP7_75t_R + PLACED ( 8802 11880 ) FS ;
+    - g2109 INVx1_ASAP7_75t_R + PLACED ( 10260 13770 ) N ;
+    - g2110 INVx1_ASAP7_75t_R + PLACED ( 11070 14040 ) FS ;
+    - g2111 INVx1_ASAP7_75t_R + PLACED ( 12258 12150 ) N ;
+    - g2112 INVx1_ASAP7_75t_R + PLACED ( 7776 12960 ) FS ;
+    - g2135 INVx1_ASAP7_75t_R + PLACED ( 11988 11610 ) N ;
+    - g2136 INVx1_ASAP7_75t_R + PLACED ( 10692 11340 ) FS ;
+    - g2137 INVx1_ASAP7_75t_R + PLACED ( 7830 11070 ) N ;
+    - g2138 INVx1_ASAP7_75t_R + PLACED ( 7398 11070 ) N ;
+    - g3062 XOR2x2_ASAP7_75t_R + PLACED ( 9882 11340 ) FS ;
+    - g3063 XOR2x2_ASAP7_75t_R + PLACED ( 11124 12690 ) N ;
+    - g3064 XOR2x2_ASAP7_75t_R + PLACED ( 12312 15390 ) N ;
+    - g3065 XOR2x2_ASAP7_75t_R + PLACED ( 13068 14580 ) FS ;
+    - g3066 XOR2x2_ASAP7_75t_R + PLACED ( 7992 14310 ) N ;
+    - g3067 XOR2x2_ASAP7_75t_R + PLACED ( 8856 15660 ) FS ;
+    - g3069 XOR2x2_ASAP7_75t_R + PLACED ( 9882 15390 ) N ;
+    - g3089 XOR2x2_ASAP7_75t_R + PLACED ( 13554 13230 ) N ;
+    - g3090 XOR2x2_ASAP7_75t_R + PLACED ( 10206 9180 ) FS ;
+    - g3091 XOR2x2_ASAP7_75t_R + PLACED ( 9288 8910 ) N ;
+    - g3413 DHLx1_ASAP7_75t_R + PLACED ( 13392 7020 ) FS ;
+    - g3416 DHLx1_ASAP7_75t_R + PLACED ( 12690 10530 ) N ;
+    - g3417 DHLx1_ASAP7_75t_R + PLACED ( 11232 5940 ) FS ;
+    - g3419 DHLx1_ASAP7_75t_R + PLACED ( 11286 7020 ) FS ;
+    - g3423 DHLx1_ASAP7_75t_R + PLACED ( 13392 5940 ) FS ;
+    - g3426 DHLx1_ASAP7_75t_R + PLACED ( 12690 9990 ) N ;
+    - g3427 DHLx1_ASAP7_75t_R + PLACED ( 12204 5940 ) FS ;
+    - g3429 DHLx1_ASAP7_75t_R + PLACED ( 12312 6750 ) N ;
+    - g3433 DHLx1_ASAP7_75t_R + PLACED ( 13554 5130 ) N ;
+    - g3436 DHLx1_ASAP7_75t_R + PLACED ( 13014 4320 ) FS ;
+    - g3437 DHLx1_ASAP7_75t_R + PLACED ( 11880 4320 ) FS ;
+    - g3439 DHLx1_ASAP7_75t_R + PLACED ( 11826 5130 ) N ;
+    - g3443 DHLx1_ASAP7_75t_R + PLACED ( 13176 4860 ) FS ;
+    - g3446 DHLx1_ASAP7_75t_R + PLACED ( 12906 4050 ) N ;
+    - g3447 DHLx1_ASAP7_75t_R + PLACED ( 11772 4050 ) N ;
+    - g3449 DHLx1_ASAP7_75t_R + PLACED ( 11718 4860 ) FS ;
+    - g3453 DHLx1_ASAP7_75t_R + PLACED ( 13284 6750 ) N ;
+    - g3456 DHLx1_ASAP7_75t_R + PLACED ( 12474 10260 ) FS ;
+    - g3457 DHLx1_ASAP7_75t_R + PLACED ( 11232 6210 ) N ;
+    - g3459 DHLx1_ASAP7_75t_R + PLACED ( 11286 6750 ) N ;
+    - g3463 DHLx1_ASAP7_75t_R + PLACED ( 13230 5670 ) N ;
+    - g3466 DHLx1_ASAP7_75t_R + PLACED ( 12528 9720 ) FS ;
+    - g3467 DHLx1_ASAP7_75t_R + PLACED ( 12150 5670 ) N ;
+    - g3469 DHLx1_ASAP7_75t_R + PLACED ( 12258 7020 ) FS ;
+    - g3673 DHLx1_ASAP7_75t_R + PLACED ( 12852 8640 ) FS ;
+    - g3675 DHLx1_ASAP7_75t_R + PLACED ( 13068 8100 ) FS ;
+    - g3676 DHLx1_ASAP7_75t_R + PLACED ( 12474 11610 ) N ;
+    - g3677 DHLx1_ASAP7_75t_R + PLACED ( 11286 8100 ) FS ;
+    - g3678 DHLx1_ASAP7_75t_R + PLACED ( 13986 10260 ) FS ;
+    - g3679 DHLx1_ASAP7_75t_R + PLACED ( 11394 8640 ) FS ;
+    - g3713 DHLx1_ASAP7_75t_R + PLACED ( 12960 8910 ) N ;
+    - g3715 DHLx1_ASAP7_75t_R + PLACED ( 13176 7560 ) FS ;
+    - g3716 DHLx1_ASAP7_75t_R + PLACED ( 12636 11070 ) N ;
+    - g3717 DHLx1_ASAP7_75t_R + PLACED ( 11664 8370 ) N ;
+    - g3719 DHLx1_ASAP7_75t_R + PLACED ( 11664 8910 ) N ;
+    - g3723 DHLx1_ASAP7_75t_R + PLACED ( 13284 9180 ) FS ;
+    - g3725 DHLx1_ASAP7_75t_R + PLACED ( 13392 7830 ) N ;
+    - g3726 DHLx1_ASAP7_75t_R + PLACED ( 13176 11340 ) FS ;
+    - g3727 DHLx1_ASAP7_75t_R + PLACED ( 12096 8100 ) FS ;
+    - g3729 DHLx1_ASAP7_75t_R + PLACED ( 12042 9180 ) FS ;
+    - g3978 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 9612 11610 ) N ;
+    - g3979 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 11286 12960 ) FS ;
+    - g3980 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 12474 15660 ) FS ;
+    - g3981 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 13230 14310 ) N ;
+    - g3982 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7884 14040 ) FS ;
+    - g3983 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7776 15390 ) N ;
+    - g3985 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 9774 15120 ) FS ;
+    - g4005 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 13608 13500 ) FS ;
+    - g4006 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 10260 8910 ) N ;
+    - g4007 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 9018 8640 ) FS ;
+    - g4008 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7722 9180 ) FS ;
+    - g4009 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7938 8370 ) N ;
+    - g4010 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 8802 7830 ) N ;
+    - g4011 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 9882 8370 ) N ;
+    - g4013 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 13716 14850 ) N ;
+    - g4015 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7938 12960 ) FS ;
+    - g4016 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 12906 15390 ) N ;
+    - g4037 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 12636 12150 ) N ;
+    - g4038 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 10422 7830 ) N ;
+    - g4039 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 10152 7290 ) N ;
+    - g4040 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 9396 7020 ) FS ;
+    - g4041 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 8262 7290 ) N ;
+    - g4042 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7020 11880 ) FS ;
+    - g4043 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 8100 12150 ) N ;
+    - g4044 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 9558 14040 ) FS ;
+    - g4045 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 10422 14310 ) N ;
+    - g4046 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 11610 11880 ) FS ;
+    - g4047 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7128 12690 ) N ;
+    - g4070 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 11286 11340 ) FS ;
+    - g4071 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 10206 11070 ) N ;
+    - g4072 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7236 10800 ) FS ;
+    - g4073 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 6750 10530 ) N ;
+    - g4242 INVx1_ASAP7_75t_R + PLACED ( 10530 11340 ) FS ;
+    - g4243 INVx1_ASAP7_75t_R + PLACED ( 12312 12690 ) N ;
+    - g4244 INVx1_ASAP7_75t_R + PLACED ( 13392 15120 ) FS ;
+    - g4246 INVx1_ASAP7_75t_R + PLACED ( 9288 14040 ) FS ;
+    - g4247 INVx1_ASAP7_75t_R + PLACED ( 9072 14850 ) N ;
+    - g4249 INVx1_ASAP7_75t_R + PLACED ( 10476 15390 ) N ;
+    - g4270 INVx1_ASAP7_75t_R + PLACED ( 11340 9180 ) FS ;
+    - g4271 INVx1_ASAP7_75t_R + PLACED ( 10044 8910 ) N ;
+    - g4272 INVx1_ASAP7_75t_R + PLACED ( 8748 8910 ) N ;
+    - g4273 INVx1_ASAP7_75t_R + PLACED ( 9342 8370 ) N ;
+    - g4274 INVx1_ASAP7_75t_R + PLACED ( 11286 8370 ) N ;
+    - g4278 INVx1_ASAP7_75t_R + PLACED ( 9342 12960 ) FS ;
+    - g4301 INVx1_ASAP7_75t_R + PLACED ( 11826 7830 ) N ;
+    - g4302 INVx1_ASAP7_75t_R + PLACED ( 11556 7290 ) N ;
+    - g4303 INVx1_ASAP7_75t_R + PLACED ( 10638 7560 ) FS ;
+    - g4304 INVx1_ASAP7_75t_R + PLACED ( 9666 7290 ) N ;
+    - g4305 INVx1_ASAP7_75t_R + PLACED ( 10206 7830 ) N ;
+    - g4306 INVx1_ASAP7_75t_R + PLACED ( 9504 12150 ) N ;
+    - g4307 INVx1_ASAP7_75t_R + PLACED ( 11070 14580 ) FS ;
+    - g4308 INVx1_ASAP7_75t_R + PLACED ( 11718 13770 ) N ;
+    - g4309 INVx1_ASAP7_75t_R + PLACED ( 12798 12420 ) FS ;
+    - g4310 INVx1_ASAP7_75t_R + PLACED ( 8424 13230 ) N ;
+    - g4333 INVx1_ASAP7_75t_R + PLACED ( 12258 11070 ) N ;
+    - g4334 INVx1_ASAP7_75t_R + PLACED ( 11448 10800 ) FS ;
+    - g4335 INVx1_ASAP7_75t_R + PLACED ( 8640 10800 ) FS ;
+    - g4336 INVx1_ASAP7_75t_R + PLACED ( 7992 11070 ) N ;
+    - g4337 INVx1_ASAP7_75t_R + PLACED ( 8316 12420 ) FS ;
+    - x_f_up0_ar0 AND2x2_ASAP7_75t_R + PLACED ( 11394 12150 ) N ;
+    - x_f_up0_ar1 AND2x2_ASAP7_75t_R + PLACED ( 11124 13770 ) N ;
+    - x_f_up0_ar2 AND2x2_ASAP7_75t_R + PLACED ( 11826 14310 ) N ;
+    - x_f_up0_ar28 AND2x2_ASAP7_75t_R + PLACED ( 10314 10260 ) FS ;
+    - x_f_up0_ar29 AND2x2_ASAP7_75t_R + PLACED ( 9720 10260 ) FS ;
+    - x_f_up0_ar3 AND2x2_ASAP7_75t_R + PLACED ( 11988 14040 ) FS ;
+    - x_f_up0_ar30 AND2x2_ASAP7_75t_R + PLACED ( 9180 10530 ) N ;
+    - x_f_up0_ar31 AND2x2_ASAP7_75t_R + PLACED ( 9450 11070 ) N ;
+    - x_f_up0_ar4 AND2x2_ASAP7_75t_R + PLACED ( 9558 13770 ) N ;
+    - x_f_up0_ar5 AND2x2_ASAP7_75t_R + PLACED ( 9504 15660 ) FS ;
+    - x_f_up0_av0 AO22x1_ASAP7_75t_R + PLACED ( 10692 12420 ) FS ;
+    - x_f_up0_av2 AO22x1_ASAP7_75t_R + PLACED ( 12582 14580 ) FS ;
+    - x_f_up0_av28 AO22x1_ASAP7_75t_R + PLACED ( 11556 9450 ) N ;
+    - x_f_up0_av30 AO22x1_ASAP7_75t_R + PLACED ( 8856 10800 ) FS ;
+    - x_f_up0_av4 AO22x1_ASAP7_75t_R + PLACED ( 9504 14580 ) FS ;
+    - x_f_up0_eg0 AND2x2_ASAP7_75t_R + PLACED ( 13284 10260 ) FS ;
+    - x_f_up0_eg1 AND2x2_ASAP7_75t_R + PLACED ( 12528 9450 ) N ;
+    - x_f_up0_eg27 AND2x2_ASAP7_75t_R + PLACED ( 12852 7560 ) FS ;
+    - x_f_up0_eg28 AND2x2_ASAP7_75t_R + PLACED ( 13068 7020 ) FS ;
+    - x_f_up0_eg31 AND2x2_ASAP7_75t_R + PLACED ( 12690 8370 ) N ;
+    - x_f_up0_eg5 AND2x2_ASAP7_75t_R + PLACED ( 12150 10260 ) FS ;
+    - x_f_up0_rmt_l0_0 OR4x1_ASAP7_75t_R + PLACED ( 11610 14040 ) FS ;
+    - x_f_up0_rmt_l0_7 OR4x1_ASAP7_75t_R + PLACED ( 9720 10530 ) N ;
+    - x_f_up0_tv0 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 9234 12420 ) FS ;
+    - x_f_up0_tv0_q INVx1_ASAP7_75t_R + PLACED ( 10314 12150 ) N ;
+    - x_f_up0_tv1 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 9504 13230 ) N ;
+    - x_f_up0_tv1_q INVx1_ASAP7_75t_R + PLACED ( 10908 13230 ) N ;
+    - x_f_up0_tv2 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 11178 15120 ) FS ;
+    - x_f_up0_tv27 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 13176 12690 ) N ;
+    - x_f_up0_tv28 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 10584 9990 ) N ;
+    - x_f_up0_tv28_q INVx1_ASAP7_75t_R + PLACED ( 11070 9720 ) FS ;
+    - x_f_up0_tv29 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 8802 9720 ) FS ;
+    - x_f_up0_tv29_q INVx1_ASAP7_75t_R + PLACED ( 10206 9720 ) FS ;
+    - x_f_up0_tv2_q INVx1_ASAP7_75t_R + PLACED ( 12150 15390 ) N ;
+    - x_f_up0_tv3 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 12204 13500 ) FS ;
+    - x_f_up0_tv30 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7290 9990 ) N ;
+    - x_f_up0_tv30_q INVx1_ASAP7_75t_R + PLACED ( 8694 9990 ) N ;
+    - x_f_up0_tv31 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7614 11610 ) N ;
+    - x_f_up0_tv31_q INVx1_ASAP7_75t_R + PLACED ( 8694 11340 ) FS ;
+    - x_f_up0_tv3_q INVx1_ASAP7_75t_R + PLACED ( 12906 13770 ) N ;
+    - x_f_up0_tv4 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7452 13770 ) N ;
+    - x_f_up0_tv4_q INVx1_ASAP7_75t_R + PLACED ( 8640 14310 ) N ;
+    - x_f_up0_tv5 DFFASRHQNx1_ASAP7_75t_R + PLACED ( 7506 15120 ) FS ;
+    - x_f_up0_tv5_q INVx1_ASAP7_75t_R + PLACED ( 8910 14850 ) N ;
+    - x_f_up0_tvg0 NAND3x1_ASAP7_75t_R + PLACED ( 8640 12420 ) FS ;
+    - x_f_up0_tvg1 NAND3x1_ASAP7_75t_R + PLACED ( 9180 13500 ) FS ;
+    - x_f_up0_tvg2 NAND3x1_ASAP7_75t_R + PLACED ( 10746 14850 ) N ;
+    - x_f_up0_tvg27 NAND3x1_ASAP7_75t_R + PLACED ( 12582 12690 ) N ;
+    - x_f_up0_tvg28 NAND3x1_ASAP7_75t_R + PLACED ( 10314 10530 ) N ;
+    - x_f_up0_tvg29 NAND3x1_ASAP7_75t_R + PLACED ( 8370 10530 ) N ;
+    - x_f_up0_tvg3 NAND3x1_ASAP7_75t_R + PLACED ( 11718 13230 ) N ;
+    - x_f_up0_tvg30 NAND3x1_ASAP7_75t_R + PLACED ( 7020 10260 ) FS ;
+    - x_f_up0_tvg31 NAND3x1_ASAP7_75t_R + PLACED ( 7020 11610 ) N ;
+    - x_f_up0_tvg4 NAND3x1_ASAP7_75t_R + PLACED ( 7128 14310 ) N ;
+    - x_f_up0_tvg5 NAND3x1_ASAP7_75t_R + PLACED ( 6912 15120 ) FS ;
+    - x_f_up0_tvx0 XNOR2x1_ASAP7_75t_R + PLACED ( 9450 12690 ) N ;
+    - x_f_up0_tvx1 XNOR2x1_ASAP7_75t_R + PLACED ( 9504 12960 ) FS ;
+    - x_f_up0_tvx2 XNOR2x1_ASAP7_75t_R + PLACED ( 11178 15390 ) N ;
+    - x_f_up0_tvx27 XNOR2x1_ASAP7_75t_R + PLACED ( 13284 12420 ) FS ;
+    - x_f_up0_tvx28 XNOR2x1_ASAP7_75t_R + PLACED ( 10422 9720 ) FS ;
+    - x_f_up0_tvx29 XNOR2x1_ASAP7_75t_R + PLACED ( 8910 9990 ) N ;
+    - x_f_up0_tvx3 XNOR2x1_ASAP7_75t_R + PLACED ( 12312 13230 ) N ;
+    - x_f_up0_tvx30 XNOR2x1_ASAP7_75t_R + PLACED ( 7344 9720 ) FS ;
+    - x_f_up0_tvx31 XNOR2x1_ASAP7_75t_R + PLACED ( 7668 11340 ) FS ;
+    - x_f_up0_tvx4 XNOR2x1_ASAP7_75t_R + PLACED ( 7236 14040 ) FS ;
+    - x_f_up0_tvx5 XNOR2x1_ASAP7_75t_R + PLACED ( 7452 14850 ) N ;
+    - x_f_up0_vt_l0_0 OR4x1_ASAP7_75t_R + PLACED ( 10692 14580 ) FS ;
+    - x_f_up0_x0 XNOR2x1_ASAP7_75t_R + PLACED ( 10314 12690 ) N ;
+    - x_f_up0_x1 XNOR2x1_ASAP7_75t_R + PLACED ( 10476 12960 ) FS ;
+    - x_f_up0_x2 XNOR2x1_ASAP7_75t_R + PLACED ( 12366 14850 ) N ;
+    - x_f_up0_x28 XNOR2x1_ASAP7_75t_R + PLACED ( 11232 9720 ) FS ;
+    - x_f_up0_x29 XNOR2x1_ASAP7_75t_R + PLACED ( 9828 9990 ) N ;
+    - x_f_up0_x3 XNOR2x1_ASAP7_75t_R + PLACED ( 12582 14310 ) N ;
+    - x_f_up0_x30 XNOR2x1_ASAP7_75t_R + PLACED ( 8154 9720 ) FS ;
+    - x_f_up0_x31 XNOR2x1_ASAP7_75t_R + PLACED ( 8694 11070 ) N ;
+    - x_f_up0_x4 XNOR2x1_ASAP7_75t_R + PLACED ( 8802 14310 ) N ;
+    - x_f_up0_x5 XNOR2x1_ASAP7_75t_R + PLACED ( 9018 15120 ) FS ;
+    - x_f_up0_xn0 XNOR2x1_ASAP7_75t_R + PLACED ( 10476 12150 ) N ;
+    - x_f_up0_xn1 XNOR2x1_ASAP7_75t_R + PLACED ( 10584 13500 ) FS ;
+    - x_f_up0_xn2 XNOR2x1_ASAP7_75t_R + PLACED ( 11718 14850 ) N ;
+    - x_f_up0_xn28 XNOR2x1_ASAP7_75t_R + PLACED ( 10368 9450 ) N ;
+    - x_f_up0_xn29 XNOR2x1_ASAP7_75t_R + PLACED ( 9450 9450 ) N ;
+    - x_f_up0_xn3 XNOR2x1_ASAP7_75t_R + PLACED ( 12474 14040 ) FS ;
+    - x_f_up0_xn30 XNOR2x1_ASAP7_75t_R + PLACED ( 8424 10260 ) FS ;
+    - x_f_up0_xn31 XNOR2x1_ASAP7_75t_R + PLACED ( 8856 11340 ) FS ;
+    - x_f_up0_xn4 XNOR2x1_ASAP7_75t_R + PLACED ( 8856 13770 ) N ;
+    - x_f_up0_xn5 XNOR2x1_ASAP7_75t_R + PLACED ( 9180 15390 ) N ;
+END COMPONENTS
+
+NETS 270 ;
+- c_dq_bc ( x_f_up0_tv5 SETN ) ( x_f_up0_tv4 SETN ) ( x_f_up0_tv31 SETN ) ( x_f_up0_tv30 SETN ) ( x_f_up0_tv3 SETN ) ( x_f_up0_tv29 SETN ) ( x_f_up0_tv28 SETN ) ( x_f_up0_tv27 SETN ) ( x_f_up0_tv2 SETN ) ( x_f_up0_tv1 SETN ) ( x_f_up0_tv0 SETN ) ( g4073 SETN ) ( g4072 SETN ) ( g4071 SETN ) ( g4070 SETN ) ( g4047 SETN ) ( g4046 SETN ) ( g4045 SETN ) ( g4044 SETN ) ( g4043 SETN ) ( g4042 RESETN ) ( g4041 SETN ) ( g4040 SETN ) ( g4039 SETN ) ( g4038 SETN ) ( g4037 SETN ) ( g4016 SETN ) ( g4015 SETN ) ( g4013 SETN ) ( g4011 SETN ) ( g4010 RESETN ) ( g4009 SETN ) ( g4008 SETN ) ( g4007 SETN ) ( g4006 SETN ) ( g4005 SETN ) ( g3985 SETN ) ( g3983 SETN ) ( g3982 SETN ) ( g3981 SETN ) ( g3980 SETN ) ( g3979 SETN ) ( g3978 SETN ) + USE SIGNAL ;
+- clknet_0_f_up0_gck_0_ ( clkbuf_1_1__f_f_up0_gck_0_ A ) ( clkbuf_1_0__f_f_up0_gck_0_ A ) ( clkbuf_0_f_up0_gck_0_ Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_67 ;
+- clknet_0_f_up0_gck_1_ ( clkbuf_1_1__f_f_up0_gck_1_ A ) ( clkbuf_1_0__f_f_up0_gck_1_ A ) ( clkbuf_0_f_up0_gck_1_ Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_66 ;
+- clknet_0_f_up0_gck_27_ ( clkbuf_1_1__f_f_up0_gck_27_ A ) ( clkbuf_1_0__f_f_up0_gck_27_ A ) ( clkbuf_0_f_up0_gck_27_ Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_47 ;
+- clknet_0_f_up0_gck_28_ ( clkbuf_1_0__f_f_up0_gck_28_ A ) ( clkbuf_0_f_up0_gck_28_ Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_46 ;
+- clknet_0_f_up0_gck_31_ ( clkbuf_1_1__f_f_up0_gck_31_ A ) ( clkbuf_1_0__f_f_up0_gck_31_ A ) ( clkbuf_0_f_up0_gck_31_ Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_42 ;
+- clknet_0_f_up0_gck_5_ ( clkbuf_1_1__f_f_up0_gck_5_ A ) ( clkbuf_1_0__f_f_up0_gck_5_ A ) ( clkbuf_0_f_up0_gck_5_ Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_40 ;
+- clknet_0_qrd_up0 ( clkbuf_3_1__f_qrd_up0 A ) ( clkbuf_3_0__f_qrd_up0 A ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_83 ;
+- clknet_1_0__leaf_f_up0_gck_0_ ( g3723 CLK ) ( g3725 CLK ) ( g3727 CLK ) ( g3729 CLK ) ( clkbuf_1_0__f_f_up0_gck_0_ Y ) + USE CLOCK ;
+- clknet_1_0__leaf_f_up0_gck_1_ ( g3713 CLK ) ( g3715 CLK ) ( g3717 CLK ) ( g3719 CLK ) ( clkbuf_1_0__f_f_up0_gck_1_ Y ) + USE CLOCK ;
+- clknet_1_0__leaf_f_up0_gck_26_ ( g3463 CLK ) ( g3467 CLK ) ( g3469 CLK ) + USE CLOCK ;
+- clknet_1_0__leaf_f_up0_gck_27_ ( g3453 CLK ) ( g3457 CLK ) ( g3459 CLK ) ( clkbuf_1_0__f_f_up0_gck_27_ Y ) + USE CLOCK ;
+- clknet_1_0__leaf_f_up0_gck_28_ ( g3443 CLK ) ( g3446 CLK ) ( g3447 CLK ) ( g3449 CLK ) ( clkbuf_1_0__f_f_up0_gck_28_ Y ) + USE CLOCK ;
+- clknet_1_0__leaf_f_up0_gck_29_ ( g3433 CLK ) ( g3436 CLK ) ( g3437 CLK ) ( g3439 CLK ) ( clkbuf_1_0__f_f_up0_gck_29_ Y ) + USE CLOCK ;
+- clknet_1_0__leaf_f_up0_gck_30_ ( g3423 CLK ) ( g3427 CLK ) ( g3429 CLK ) + USE CLOCK ;
+- clknet_1_0__leaf_f_up0_gck_31_ ( g3413 CLK ) ( g3417 CLK ) ( g3419 CLK ) ( clkbuf_1_0__f_f_up0_gck_31_ Y ) + USE CLOCK ;
+- clknet_1_0__leaf_f_up0_gck_5_ ( g3673 CLK ) ( g3675 CLK ) ( g3677 CLK ) ( g3679 CLK ) ( clkbuf_1_0__f_f_up0_gck_5_ Y ) + USE CLOCK ;
+- clknet_1_1__leaf_f_up0_gck_0_ ( clkload31 A ) ( g3726 CLK ) ( clkbuf_1_1__f_f_up0_gck_0_ Y ) + USE CLOCK ;
+- clknet_1_1__leaf_f_up0_gck_1_ ( clkload30 A ) ( g3716 CLK ) ( clkbuf_1_1__f_f_up0_gck_1_ Y ) + USE CLOCK ;
+- clknet_1_1__leaf_f_up0_gck_27_ ( clkload22 A ) ( g3456 CLK ) ( clkbuf_1_1__f_f_up0_gck_27_ Y ) + USE CLOCK ;
+- clknet_1_1__leaf_f_up0_gck_31_ ( clkload20 A ) ( g3416 CLK ) ( clkbuf_1_1__f_f_up0_gck_31_ Y ) + USE CLOCK ;
+- clknet_1_1__leaf_f_up0_gck_5_ ( clkload19 A ) ( g3676 CLK ) ( g3678 CLK ) ( clkbuf_1_1__f_f_up0_gck_5_ Y ) + USE CLOCK ;
+- clknet_2_0__leaf_f_up0_w1 ( x_f_up0_eg0 A ) ( x_f_up0_eg1 A ) ( x_f_up0_eg27 A ) ( x_f_up0_eg28 A ) ( x_f_up0_eg31 A ) ( x_f_up0_eg5 A ) + USE CLOCK ;
+- clknet_2_0__leaf_f_up0_w2 ( g4042 CLK ) ( g4043 CLK ) ( g4044 CLK ) ( g4045 CLK ) ( g4046 CLK ) ( g4047 CLK ) ( g4070 CLK ) ( g4071 CLK ) ( g4072 CLK ) ( g4073 CLK ) ( clkbuf_2_0__f_f_up0_w2 Y ) + USE CLOCK ;
+- clknet_3_0__leaf_qrd_up0 ( g3978 CLK ) ( g3982 CLK ) ( g3983 CLK ) ( g4006 CLK ) ( g4007 CLK ) ( g4008 CLK ) ( g4009 CLK ) ( g4010 CLK ) ( g4011 CLK ) ( g4015 CLK ) ( g4038 CLK ) ( g4039 CLK ) ( g4040 CLK ) ( g4041 CLK ) ( clkbuf_3_0__f_qrd_up0 Y ) + USE CLOCK ;
+- clknet_3_1__leaf_qrd_up0 ( clkload60 A ) ( g3979 CLK ) ( g3981 CLK ) ( g3985 CLK ) ( g4005 CLK ) ( g4013 CLK ) ( g4037 CLK ) ( clkbuf_3_1__f_qrd_up0 Y ) + USE CLOCK ;
+- clknet_3_2__leaf_qrd_up0 ( g3980 CLK ) ( g4016 CLK ) + USE CLOCK ;
+- f_up0_e0_1_ ( g3723 Q ) ( g1602 A2 ) + USE SIGNAL ;
+- f_up0_e0_3_ ( g3725 Q ) ( g1636 A2 ) + USE SIGNAL ;
+- f_up0_e0_4_ ( g3726 Q ) ( g1653 A2 ) + USE SIGNAL ;
+- f_up0_e0_5_ ( g3727 Q ) ( g1670 A2 ) + USE SIGNAL ;
+- f_up0_e0_7_ ( g3729 Q ) ( g1704 A2 ) + USE SIGNAL ;
+- f_up0_e1_1_ ( g3713 Q ) ( g1602 B1 ) + USE SIGNAL ;
+- f_up0_e1_3_ ( g3715 Q ) ( g1636 B1 ) + USE SIGNAL ;
+- f_up0_e1_4_ ( g3716 Q ) ( g1653 B1 ) + USE SIGNAL ;
+- f_up0_e1_5_ ( g3717 Q ) ( g1670 B1 ) + USE SIGNAL ;
+- f_up0_e1_7_ ( g3719 Q ) ( g1704 B1 ) + USE SIGNAL ;
+- f_up0_e26_1_ ( g3463 Q ) ( g1599 A2 ) + USE SIGNAL ;
+- f_up0_e26_4_ ( g3466 Q ) ( g1650 A2 ) + USE SIGNAL ;
+- f_up0_e26_5_ ( g3467 Q ) ( g1667 A2 ) + USE SIGNAL ;
+- f_up0_e26_7_ ( g3469 Q ) ( g1701 A2 ) + USE SIGNAL ;
+- f_up0_e27_4_ ( g3456 Q ) ( g1652 A2 ) + USE SIGNAL ;
+- f_up0_e27_5_ ( g3457 Q ) ( g1669 A2 ) + USE SIGNAL ;
+- f_up0_e27_7_ ( g3459 Q ) ( g1703 A2 ) + USE SIGNAL ;
+- f_up0_e28_1_ ( g3443 Q ) ( g1600 A2 ) + USE SIGNAL ;
+- f_up0_e28_4_ ( g3446 Q ) ( g1651 A2 ) + USE SIGNAL ;
+- f_up0_e28_5_ ( g3447 Q ) ( g1668 A2 ) + USE SIGNAL ;
+- f_up0_e28_7_ ( g3449 Q ) ( g1702 A2 ) + USE SIGNAL ;
+- f_up0_e29_1_ ( g3433 Q ) ( g1600 B1 ) + USE SIGNAL ;
+- f_up0_e29_4_ ( g3436 Q ) ( g1651 B1 ) + USE SIGNAL ;
+- f_up0_e29_5_ ( g3437 Q ) ( g1668 B1 ) + USE SIGNAL ;
+- f_up0_e29_7_ ( g3439 Q ) ( g1702 B1 ) + USE SIGNAL ;
+- f_up0_e30_1_ ( g3423 Q ) ( g1599 B1 ) + USE SIGNAL ;
+- f_up0_e30_4_ ( g3426 Q ) ( g1650 B1 ) + USE SIGNAL ;
+- f_up0_e30_5_ ( g3427 Q ) ( g1667 B1 ) + USE SIGNAL ;
+- f_up0_e30_7_ ( g3429 Q ) ( g1701 B1 ) + USE SIGNAL ;
+- f_up0_e31_4_ ( g3416 Q ) ( g1652 B1 ) + USE SIGNAL ;
+- f_up0_e31_5_ ( g3417 Q ) ( g1669 B1 ) + USE SIGNAL ;
+- f_up0_e31_7_ ( g3419 Q ) ( g1703 B1 ) + USE SIGNAL ;
+- f_up0_e5_1_ ( g3673 Q ) ( g1602 C1 ) + USE SIGNAL ;
+- f_up0_e5_3_ ( g3675 Q ) ( g1636 C1 ) + USE SIGNAL ;
+- f_up0_e5_4_ ( g3676 Q ) ( g1653 C1 ) + USE SIGNAL ;
+- f_up0_e5_5_ ( g3677 Q ) ( g1670 C1 ) + USE SIGNAL ;
+- f_up0_e5_7_ ( g3679 Q ) ( g1704 C1 ) + USE SIGNAL ;
+- f_up0_evr ( x_f_up0_tvg5 B ) ( x_f_up0_tvg4 B ) ( x_f_up0_tvg31 B ) ( x_f_up0_tvg30 B ) ( x_f_up0_tvg3 B ) ( x_f_up0_tvg29 B ) ( x_f_up0_tvg28 B ) ( x_f_up0_tvg27 B ) ( x_f_up0_tvg2 B ) ( x_f_up0_tvg1 B ) ( x_f_up0_tvg0 B ) + USE SIGNAL ;
+- f_up0_fl0 ( x_f_up0_x0 Y ) ( x_f_up0_av0 A2 ) + USE SIGNAL ;
+- f_up0_fl1 ( x_f_up0_x1 Y ) ( x_f_up0_av0 B2 ) + USE SIGNAL ;
+- f_up0_fl2 ( x_f_up0_x2 Y ) ( x_f_up0_av2 A2 ) + USE SIGNAL ;
+- f_up0_fl28 ( x_f_up0_x28 Y ) ( x_f_up0_av28 A2 ) + USE SIGNAL ;
+- f_up0_fl29 ( x_f_up0_x29 Y ) ( x_f_up0_av28 B2 ) + USE SIGNAL ;
+- f_up0_fl3 ( x_f_up0_x3 Y ) ( x_f_up0_av2 B2 ) + USE SIGNAL ;
+- f_up0_fl30 ( x_f_up0_x30 Y ) ( x_f_up0_av30 A2 ) + USE SIGNAL ;
+- f_up0_fl31 ( x_f_up0_x31 Y ) ( x_f_up0_av30 B2 ) + USE SIGNAL ;
+- f_up0_fl4 ( x_f_up0_x4 Y ) ( x_f_up0_av4 A2 ) + USE SIGNAL ;
+- f_up0_fl5 ( x_f_up0_x5 Y ) ( x_f_up0_av4 B2 ) + USE SIGNAL ;
+- f_up0_gck_0_ ( clkbuf_0_f_up0_gck_0_ A ) ( x_f_up0_eg0 Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_67 ;
+- f_up0_gck_1_ ( clkbuf_0_f_up0_gck_1_ A ) ( x_f_up0_eg1 Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_66 ;
+- f_up0_gck_27_ ( clkbuf_0_f_up0_gck_27_ A ) ( x_f_up0_eg27 Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_47 ;
+- f_up0_gck_28_ ( clkbuf_0_f_up0_gck_28_ A ) ( x_f_up0_eg28 Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_46 ;
+- f_up0_gck_31_ ( clkbuf_0_f_up0_gck_31_ A ) ( x_f_up0_eg31 Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_42 ;
+- f_up0_gck_5_ ( clkbuf_0_f_up0_gck_5_ A ) ( x_f_up0_eg5 Y ) + USE CLOCK + NONDEFAULTRULE CTS_NDR_40 ;
+- f_up0_nf0 ( x_f_up0_xn0 Y ) ( x_f_up0_ar0 B ) + USE SIGNAL ;
+- f_up0_nf1 ( x_f_up0_xn1 Y ) ( x_f_up0_ar1 B ) + USE SIGNAL ;
+- f_up0_nf2 ( x_f_up0_xn2 Y ) ( x_f_up0_ar2 B ) + USE SIGNAL ;
+- f_up0_nf28 ( x_f_up0_xn28 Y ) ( x_f_up0_ar28 B ) + USE SIGNAL ;
+- f_up0_nf29 ( x_f_up0_xn29 Y ) ( x_f_up0_ar29 B ) + USE SIGNAL ;
+- f_up0_nf3 ( x_f_up0_xn3 Y ) ( x_f_up0_ar3 B ) + USE SIGNAL ;
+- f_up0_nf30 ( x_f_up0_xn30 Y ) ( x_f_up0_ar30 B ) + USE SIGNAL ;
+- f_up0_nf31 ( x_f_up0_xn31 Y ) ( x_f_up0_ar31 B ) + USE SIGNAL ;
+- f_up0_nf4 ( x_f_up0_xn4 Y ) ( x_f_up0_ar4 B ) + USE SIGNAL ;
+- f_up0_nf5 ( x_f_up0_xn5 Y ) ( x_f_up0_ar5 B ) + USE SIGNAL ;
+- f_up0_ra0 ( x_f_up0_rmt_l0_0 A ) ( x_f_up0_ar0 Y ) + USE SIGNAL ;
+- f_up0_ra1 ( x_f_up0_rmt_l0_0 B ) ( x_f_up0_ar1 Y ) + USE SIGNAL ;
+- f_up0_ra2 ( x_f_up0_rmt_l0_0 C ) ( x_f_up0_ar2 Y ) + USE SIGNAL ;
+- f_up0_ra28 ( x_f_up0_rmt_l0_7 A ) ( x_f_up0_ar28 Y ) + USE SIGNAL ;
+- f_up0_ra29 ( x_f_up0_rmt_l0_7 B ) ( x_f_up0_ar29 Y ) + USE SIGNAL ;
+- f_up0_ra3 ( x_f_up0_rmt_l0_0 D ) ( x_f_up0_ar3 Y ) + USE SIGNAL ;
+- f_up0_ra30 ( x_f_up0_rmt_l0_7 C ) ( x_f_up0_ar30 Y ) + USE SIGNAL ;
+- f_up0_ra31 ( x_f_up0_rmt_l0_7 D ) ( x_f_up0_ar31 Y ) + USE SIGNAL ;
+- f_up0_rp_0_ ( x_f_up0_av0 A1 ) ( g4305 Y ) ( g4011 D ) ( g3062 B ) ( g1704 A1 ) ( g1670 A1 ) ( g1653 A1 ) ( g1636 A1 ) ( g1602 A1 ) + USE SIGNAL ;
+- f_up0_rp_1_ ( x_f_up0_av0 B1 ) ( g4274 Y ) ( g3063 B ) ( g1704 B2 ) ( g1670 B2 ) ( g1653 B2 ) ( g1636 B2 ) ( g1602 B2 ) + USE SIGNAL ;
+- f_up0_rp_26_ ( g4037 D ) ( g1701 A1 ) ( g1667 A1 ) ( g1650 A1 ) ( g1599 A1 ) + USE SIGNAL ;
+- f_up0_rp_27_ ( g4038 D ) ( g3089 B ) ( g1703 A1 ) ( g1669 A1 ) ( g1652 A1 ) + USE SIGNAL ;
+- f_up0_rp_28_ ( x_f_up0_av28 A1 ) ( g4301 Y ) ( g4039 D ) ( g3090 B ) ( g1702 A1 ) ( g1668 A1 ) ( g1651 A1 ) ( g1600 A1 ) + USE SIGNAL ;
+- f_up0_rp_29_ ( x_f_up0_av28 B1 ) ( g4302 Y ) ( g4040 D ) ( g3091 B ) ( g1702 B2 ) ( g1668 B2 ) ( g1651 B2 ) ( g1600 B2 ) + USE SIGNAL ;
+- f_up0_rp_2_ ( x_f_up0_av2 A1 ) ( g4013 D ) ( g3064 B ) + USE SIGNAL ;
+- f_up0_rp_30_ ( x_f_up0_av30 A1 ) ( g4303 Y ) ( g4041 D ) ( g1701 B2 ) ( g1667 B2 ) ( g1650 B2 ) ( g1599 B2 ) ( g1573 B ) + USE SIGNAL ;
+- f_up0_rp_31_ ( x_f_up0_av30 B1 ) ( g4304 Y ) ( g4010 D ) ( g1703 B2 ) ( g1669 B2 ) ( g1652 B2 ) ( g1574 B ) + USE SIGNAL ;
+- f_up0_rp_3_ ( x_f_up0_av2 B1 ) ( g3065 B ) + USE SIGNAL ;
+- f_up0_rp_4_ ( x_f_up0_av4 A1 ) ( g4015 D ) ( g3066 B ) + USE SIGNAL ;
+- f_up0_rp_5_ ( x_f_up0_av4 B1 ) ( g4278 Y ) ( g4016 D ) ( g3067 B ) ( g1704 C2 ) ( g1670 C2 ) ( g1653 C2 ) ( g1636 C2 ) ( g1602 C2 ) + USE SIGNAL ;
+- f_up0_rt_0_ ( x_f_up0_xn0 B ) ( x_f_up0_x0 B ) ( g4242 Y ) ( g3062 A ) + USE SIGNAL ;
+- f_up0_rt_1_ ( x_f_up0_xn1 B ) ( x_f_up0_x1 B ) ( g4243 Y ) ( g3063 A ) + USE SIGNAL ;
+- f_up0_rt_28_ ( x_f_up0_xn28 B ) ( x_f_up0_x28 B ) ( g4270 Y ) ( g3090 A ) + USE SIGNAL ;
+- f_up0_rt_29_ ( x_f_up0_xn29 B ) ( x_f_up0_x29 B ) ( g4271 Y ) ( g3091 A ) + USE SIGNAL ;
+- f_up0_rt_2_ ( x_f_up0_xn2 B ) ( x_f_up0_x2 B ) ( g4244 Y ) ( g3064 A ) + USE SIGNAL ;
+- f_up0_rt_30_ ( x_f_up0_xn30 B ) ( x_f_up0_x30 B ) ( g4272 Y ) ( g1573 A ) + USE SIGNAL ;
+- f_up0_rt_31_ ( x_f_up0_xn31 B ) ( x_f_up0_x31 B ) ( g4273 Y ) ( g1574 A ) + USE SIGNAL ;
+- f_up0_rt_3_ ( x_f_up0_xn3 B ) ( x_f_up0_x3 B ) ( g3065 A ) + USE SIGNAL ;
+- f_up0_rt_4_ ( x_f_up0_xn4 B ) ( x_f_up0_x4 B ) ( g4246 Y ) ( g3066 A ) + USE SIGNAL ;
+- f_up0_rt_5_ ( x_f_up0_xn5 B ) ( x_f_up0_x5 B ) ( g4247 Y ) ( g3067 A ) + USE SIGNAL ;
+- f_up0_rt_7_ ( g4249 Y ) ( g3069 A ) + USE SIGNAL ;
+- f_up0_tvc0 ( x_f_up0_tvg0 Y ) ( x_f_up0_tv0 CLK ) + USE SIGNAL ;
+- f_up0_tvc1 ( x_f_up0_tvg1 Y ) ( x_f_up0_tv1 CLK ) + USE SIGNAL ;
+- f_up0_tvc2 ( x_f_up0_tvg2 Y ) ( x_f_up0_tv2 CLK ) + USE SIGNAL ;
+- f_up0_tvc27 ( x_f_up0_tvg27 Y ) ( x_f_up0_tv27 CLK ) + USE SIGNAL ;
+- f_up0_tvc28 ( x_f_up0_tvg28 Y ) ( x_f_up0_tv28 CLK ) + USE SIGNAL ;
+- f_up0_tvc29 ( x_f_up0_tvg29 Y ) ( x_f_up0_tv29 CLK ) + USE SIGNAL ;
+- f_up0_tvc3 ( x_f_up0_tvg3 Y ) ( x_f_up0_tv3 CLK ) + USE SIGNAL ;
+- f_up0_tvc30 ( x_f_up0_tvg30 Y ) ( x_f_up0_tv30 CLK ) + USE SIGNAL ;
+- f_up0_tvc31 ( x_f_up0_tvg31 Y ) ( x_f_up0_tv31 CLK ) + USE SIGNAL ;
+- f_up0_tvc4 ( x_f_up0_tvg4 Y ) ( x_f_up0_tv4 CLK ) + USE SIGNAL ;
+- f_up0_tvc5 ( x_f_up0_tvg5 Y ) ( x_f_up0_tv5 CLK ) + USE SIGNAL ;
+- f_up0_tvd0 ( x_f_up0_tvx0 Y ) ( x_f_up0_tv0 D ) + USE SIGNAL ;
+- f_up0_tvd1 ( x_f_up0_tvx1 Y ) ( x_f_up0_tv1 D ) + USE SIGNAL ;
+- f_up0_tvd2 ( x_f_up0_tvx2 Y ) ( x_f_up0_tv2 D ) + USE SIGNAL ;
+- f_up0_tvd27 ( x_f_up0_tvx27 Y ) ( x_f_up0_tv27 D ) + USE SIGNAL ;
+- f_up0_tvd28 ( x_f_up0_tvx28 Y ) ( x_f_up0_tv28 D ) + USE SIGNAL ;
+- f_up0_tvd29 ( x_f_up0_tvx29 Y ) ( x_f_up0_tv29 D ) + USE SIGNAL ;
+- f_up0_tvd3 ( x_f_up0_tvx3 Y ) ( x_f_up0_tv3 D ) + USE SIGNAL ;
+- f_up0_tvd30 ( x_f_up0_tvx30 Y ) ( x_f_up0_tv30 D ) + USE SIGNAL ;
+- f_up0_tvd31 ( x_f_up0_tvx31 Y ) ( x_f_up0_tv31 D ) + USE SIGNAL ;
+- f_up0_tvd4 ( x_f_up0_tvx4 Y ) ( x_f_up0_tv4 D ) + USE SIGNAL ;
+- f_up0_tvd5 ( x_f_up0_tvx5 Y ) ( x_f_up0_tv5 D ) + USE SIGNAL ;
+- f_up0_tvn0 ( x_f_up0_x0 A ) ( x_f_up0_tv0_q A ) ( x_f_up0_tv0 QN ) + USE SIGNAL ;
+- f_up0_tvn1 ( x_f_up0_x1 A ) ( x_f_up0_tv1_q A ) ( x_f_up0_tv1 QN ) + USE SIGNAL ;
+- f_up0_tvn2 ( x_f_up0_x2 A ) ( x_f_up0_tv2_q A ) ( x_f_up0_tv2 QN ) + USE SIGNAL ;
+- f_up0_tvn28 ( x_f_up0_x28 A ) ( x_f_up0_tv28_q A ) ( x_f_up0_tv28 QN ) + USE SIGNAL ;
+- f_up0_tvn29 ( x_f_up0_x29 A ) ( x_f_up0_tv29_q A ) ( x_f_up0_tv29 QN ) + USE SIGNAL ;
+- f_up0_tvn3 ( x_f_up0_x3 A ) ( x_f_up0_tv3_q A ) ( x_f_up0_tv3 QN ) + USE SIGNAL ;
+- f_up0_tvn30 ( x_f_up0_x30 A ) ( x_f_up0_tv30_q A ) ( x_f_up0_tv30 QN ) + USE SIGNAL ;
+- f_up0_tvn31 ( x_f_up0_x31 A ) ( x_f_up0_tv31_q A ) ( x_f_up0_tv31 QN ) + USE SIGNAL ;
+- f_up0_tvn4 ( x_f_up0_x4 A ) ( x_f_up0_tv4_q A ) ( x_f_up0_tv4 QN ) + USE SIGNAL ;
+- f_up0_tvn5 ( x_f_up0_x5 A ) ( x_f_up0_tv5_q A ) ( x_f_up0_tv5 QN ) + USE SIGNAL ;
+- f_up0_tvq0 ( x_f_up0_xn0 A ) ( x_f_up0_tvx0 A ) ( x_f_up0_tv0_q Y ) + USE SIGNAL ;
+- f_up0_tvq1 ( x_f_up0_xn1 A ) ( x_f_up0_tvx1 A ) ( x_f_up0_tv1_q Y ) + USE SIGNAL ;
+- f_up0_tvq2 ( x_f_up0_xn2 A ) ( x_f_up0_tvx2 A ) ( x_f_up0_tv2_q Y ) + USE SIGNAL ;
+- f_up0_tvq28 ( x_f_up0_xn28 A ) ( x_f_up0_tvx28 A ) ( x_f_up0_tv28_q Y ) + USE SIGNAL ;
+- f_up0_tvq29 ( x_f_up0_xn29 A ) ( x_f_up0_tvx29 A ) ( x_f_up0_tv29_q Y ) + USE SIGNAL ;
+- f_up0_tvq3 ( x_f_up0_xn3 A ) ( x_f_up0_tvx3 A ) ( x_f_up0_tv3_q Y ) + USE SIGNAL ;
+- f_up0_tvq30 ( x_f_up0_xn30 A ) ( x_f_up0_tvx30 A ) ( x_f_up0_tv30_q Y ) + USE SIGNAL ;
+- f_up0_tvq31 ( x_f_up0_xn31 A ) ( x_f_up0_tvx31 A ) ( x_f_up0_tv31_q Y ) + USE SIGNAL ;
+- f_up0_tvq4 ( x_f_up0_xn4 A ) ( x_f_up0_tvx4 A ) ( x_f_up0_tv4_q Y ) + USE SIGNAL ;
+- f_up0_tvq5 ( x_f_up0_xn5 A ) ( x_f_up0_tvx5 A ) ( x_f_up0_tv5_q Y ) + USE SIGNAL ;
+- f_up0_va0 ( x_f_up0_vt_l0_0 A ) ( x_f_up0_av0 Y ) + USE SIGNAL ;
+- f_up0_va2 ( x_f_up0_vt_l0_0 B ) ( x_f_up0_av2 Y ) + USE SIGNAL ;
+- f_up0_va4 ( x_f_up0_vt_l0_0 C ) ( x_f_up0_av4 Y ) + USE SIGNAL ;
+- f_up0_wp_0_ ( x_f_up0_tvg0 C ) ( x_f_up0_eg0 B ) ( x_f_up0_ar0 A ) ( g4337 Y ) ( g4043 D ) + USE SIGNAL ;
+- f_up0_wp_1_ ( x_f_up0_tvg1 C ) ( x_f_up0_eg1 B ) ( x_f_up0_ar1 A ) ( g4306 Y ) ( g4044 D ) + USE SIGNAL ;
+- f_up0_wp_27_ ( x_f_up0_tvg27 C ) ( x_f_up0_eg27 B ) ( g4070 D ) + USE SIGNAL ;
+- f_up0_wp_28_ ( x_f_up0_tvg28 C ) ( x_f_up0_eg28 B ) ( x_f_up0_ar28 A ) ( g4333 Y ) ( g4071 D ) + USE SIGNAL ;
+- f_up0_wp_29_ ( x_f_up0_tvg29 C ) ( x_f_up0_ar29 A ) ( g4334 Y ) ( g4072 D ) + USE SIGNAL ;
+- f_up0_wp_2_ ( x_f_up0_tvg2 C ) ( x_f_up0_ar2 A ) ( g4307 Y ) ( g4045 D ) + USE SIGNAL ;
+- f_up0_wp_30_ ( x_f_up0_tvg30 C ) ( x_f_up0_ar30 A ) ( g4335 Y ) ( g4073 D ) + USE SIGNAL ;
+- f_up0_wp_31_ ( x_f_up0_tvg31 C ) ( x_f_up0_eg31 B ) ( x_f_up0_ar31 A ) ( g4336 Y ) ( g4042 D ) + USE SIGNAL ;
+- f_up0_wp_3_ ( x_f_up0_tvg3 C ) ( x_f_up0_ar3 A ) ( g4308 Y ) ( g4046 D ) + USE SIGNAL ;
+- f_up0_wp_4_ ( x_f_up0_tvg4 C ) ( x_f_up0_ar4 A ) ( g4309 Y ) ( g4047 D ) + USE SIGNAL ;
+- f_up0_wp_5_ ( x_f_up0_tvg5 C ) ( x_f_up0_eg5 B ) ( x_f_up0_ar5 A ) ( g4310 Y ) + USE SIGNAL ;
+- g1014 ( g1603 A ) ( g1599 Y ) + USE SIGNAL ;
+- g1015 ( g1603 B ) ( g1600 Y ) + USE SIGNAL ;
+- g1017 ( g1603 D ) ( g1602 Y ) + USE SIGNAL ;
+- g102 ( g3978 RESETN ) ( g2043 Y ) + USE SIGNAL ;
+- g103 ( g3979 RESETN ) ( g2044 Y ) + USE SIGNAL ;
+- g105 ( g3981 RESETN ) ( g2046 Y ) + USE SIGNAL ;
+- g106 ( g3982 RESETN ) ( g2047 Y ) + USE SIGNAL ;
+- g1062 ( g1654 A ) ( g1650 Y ) + USE SIGNAL ;
+- g1063 ( g1654 B ) ( g1651 Y ) + USE SIGNAL ;
+- g1064 ( g1654 C ) ( g1652 Y ) + USE SIGNAL ;
+- g1065 ( g1654 D ) ( g1653 Y ) + USE SIGNAL ;
+- g107 ( g3983 RESETN ) ( g2048 Y ) + USE SIGNAL ;
+- g1078 ( g1671 A ) ( g1667 Y ) + USE SIGNAL ;
+- g1079 ( g1671 B ) ( g1668 Y ) + USE SIGNAL ;
+- g1080 ( g1671 C ) ( g1669 Y ) + USE SIGNAL ;
+- g1081 ( g1671 D ) ( g1670 Y ) + USE SIGNAL ;
+- g109 ( g3985 RESETN ) ( g2050 Y ) + USE SIGNAL ;
+- g1110 ( g1705 A ) ( g1701 Y ) + USE SIGNAL ;
+- g1111 ( g1705 B ) ( g1702 Y ) + USE SIGNAL ;
+- g1112 ( g1705 C ) ( g1703 Y ) + USE SIGNAL ;
+- g1113 ( g1705 D ) ( g1704 Y ) + USE SIGNAL ;
+- g130 ( g4006 RESETN ) ( g2071 Y ) + USE SIGNAL ;
+- g131 ( g4007 RESETN ) ( g2072 Y ) + USE SIGNAL ;
+- g132 ( g4008 RESETN ) ( g2073 Y ) + USE SIGNAL ;
+- g133 ( g4009 RESETN ) ( g2074 Y ) + USE SIGNAL ;
+- g134 ( g4010 SETN ) ( g2075 Y ) + USE SIGNAL ;
+- g135 ( g4011 RESETN ) ( g2076 Y ) + USE SIGNAL ;
+- g139 ( g4015 RESETN ) ( g2080 Y ) + USE SIGNAL ;
+- g140 ( g4016 RESETN ) ( g2081 Y ) + USE SIGNAL ;
+- g1407 ( g4242 A ) ( g3978 QN ) + USE SIGNAL ;
+- g1408 ( g4243 A ) ( g3979 QN ) + USE SIGNAL ;
+- g1409 ( g4244 A ) ( g3980 QN ) + USE SIGNAL ;
+- g1411 ( g4246 A ) ( g3982 QN ) + USE SIGNAL ;
+- g1412 ( g4247 A ) ( g3983 QN ) + USE SIGNAL ;
+- g1414 ( g4249 A ) ( g3985 QN ) + USE SIGNAL ;
+- g1435 ( g4270 A ) ( g4006 QN ) + USE SIGNAL ;
+- g1436 ( g4271 A ) ( g4007 QN ) + USE SIGNAL ;
+- g1437 ( g4272 A ) ( g4008 QN ) + USE SIGNAL ;
+- g1438 ( g4273 A ) ( g4009 QN ) + USE SIGNAL ;
+- g1439 ( g4274 A ) ( g4011 QN ) + USE SIGNAL ;
+- g1443 ( g4278 A ) ( g4015 QN ) + USE SIGNAL ;
+- g1466 ( g4301 A ) ( g4038 QN ) + USE SIGNAL ;
+- g1467 ( g4302 A ) ( g4039 QN ) + USE SIGNAL ;
+- g1468 ( g4303 A ) ( g4040 QN ) + USE SIGNAL ;
+- g1469 ( g4304 A ) ( g4041 QN ) + USE SIGNAL ;
+- g1470 ( g4305 A ) ( g4010 QN ) + USE SIGNAL ;
+- g1471 ( g4306 A ) ( g4043 QN ) + USE SIGNAL ;
+- g1472 ( g4307 A ) ( g4044 QN ) + USE SIGNAL ;
+- g1473 ( g4308 A ) ( g4045 QN ) + USE SIGNAL ;
+- g1474 ( g4309 A ) ( g4046 QN ) + USE SIGNAL ;
+- g1475 ( g4310 A ) ( g4047 QN ) + USE SIGNAL ;
+- g1498 ( g4333 A ) ( g4070 QN ) + USE SIGNAL ;
+- g1499 ( g4334 A ) ( g4071 QN ) + USE SIGNAL ;
+- g1500 ( g4335 A ) ( g4072 QN ) + USE SIGNAL ;
+- g1501 ( g4336 A ) ( g4073 QN ) + USE SIGNAL ;
+- g1502 ( g4337 A ) ( g4042 QN ) + USE SIGNAL ;
+- g161 ( g4037 RESETN ) ( g2102 Y ) + USE SIGNAL ;
+- g162 ( g4038 RESETN ) ( g2103 Y ) + USE SIGNAL ;
+- g163 ( g4039 RESETN ) ( g2104 Y ) + USE SIGNAL ;
+- g164 ( g4040 RESETN ) ( g2105 Y ) + USE SIGNAL ;
+- g165 ( g4041 RESETN ) ( g2106 Y ) + USE SIGNAL ;
+- g166 ( g4042 SETN ) ( g2107 Y ) + USE SIGNAL ;
+- g167 ( g4043 RESETN ) ( g2108 Y ) + USE SIGNAL ;
+- g168 ( g4044 RESETN ) ( g2109 Y ) + USE SIGNAL ;
+- g169 ( g4045 RESETN ) ( g2110 Y ) + USE SIGNAL ;
+- g170 ( g4046 RESETN ) ( g2111 Y ) + USE SIGNAL ;
+- g171 ( g4047 RESETN ) ( g2112 Y ) + USE SIGNAL ;
+- g194 ( g4070 RESETN ) ( g2135 Y ) + USE SIGNAL ;
+- g195 ( g4071 RESETN ) ( g2136 Y ) + USE SIGNAL ;
+- g196 ( g4072 RESETN ) ( g2137 Y ) + USE SIGNAL ;
+- g197 ( g4073 RESETN ) ( g2138 Y ) + USE SIGNAL ;
+- g3_0_ ( g3978 D ) ( g3062 Y ) + USE SIGNAL ;
+- g3_1_ ( g3979 D ) ( g3063 Y ) + USE SIGNAL ;
+- g3_27_ ( g4005 D ) ( g3089 Y ) + USE SIGNAL ;
+- g3_28_ ( g4006 D ) ( g3090 Y ) + USE SIGNAL ;
+- g3_29_ ( g4007 D ) ( g3091 Y ) + USE SIGNAL ;
+- g3_2_ ( g3980 D ) ( g3064 Y ) + USE SIGNAL ;
+- g3_30_ ( g4008 D ) ( g1573 Y ) + USE SIGNAL ;
+- g3_31_ ( g4009 D ) ( g1574 Y ) + USE SIGNAL ;
+- g3_3_ ( g3981 D ) ( g3065 Y ) + USE SIGNAL ;
+- g3_4_ ( g3982 D ) ( g3066 Y ) + USE SIGNAL ;
+- g3_5_ ( g3983 D ) ( g3067 Y ) + USE SIGNAL ;
+- g3_7_ ( g3985 D ) ( g3069 Y ) + USE SIGNAL ;
+- h_bc_0_ ( g3723 D ) ( g3713 D ) ( g3673 D ) ( g3463 D ) ( g3453 D ) ( g3443 D ) ( g3433 D ) ( g3423 D ) ( g3413 D ) + USE SIGNAL ;
+- h_bc_2_ ( g3725 D ) ( g3715 D ) ( g3675 D ) + USE SIGNAL ;
+- h_bc_3_ ( g3726 D ) ( g3716 D ) ( g3676 D ) ( g3466 D ) ( g3456 D ) ( g3446 D ) ( g3436 D ) ( g3426 D ) ( g3416 D ) + USE SIGNAL ;
+- h_bc_4_ ( g3727 D ) ( g3717 D ) ( g3677 D ) ( g3467 D ) ( g3457 D ) ( g3447 D ) ( g3437 D ) ( g3427 D ) ( g3417 D ) + USE SIGNAL ;
+- h_bc_6_ ( g3729 D ) ( g3719 D ) ( g3679 D ) ( g3469 D ) ( g3459 D ) ( g3449 D ) ( g3439 D ) ( g3429 D ) ( g3419 D ) + USE SIGNAL ;
+- net12 ( x_f_up0_tv5 RESETN ) ( x_f_up0_tv4 RESETN ) ( x_f_up0_tv31 RESETN ) ( x_f_up0_tv30 RESETN ) ( x_f_up0_tv3 RESETN ) ( x_f_up0_tv29 RESETN ) ( x_f_up0_tv28 RESETN ) ( x_f_up0_tv27 RESETN ) ( x_f_up0_tv2 RESETN ) ( x_f_up0_tv1 RESETN ) ( x_f_up0_tv0 RESETN ) + USE SIGNAL ;
+- net2 ( x_f_up0_tvg5 A ) ( x_f_up0_tvg4 A ) ( x_f_up0_tvg31 A ) ( x_f_up0_tvg30 A ) ( x_f_up0_tvg3 A ) ( x_f_up0_tvg29 A ) ( x_f_up0_tvg28 A ) ( x_f_up0_tvg27 A ) ( x_f_up0_tvg2 A ) ( x_f_up0_tvg1 A ) ( x_f_up0_tvg0 A ) + USE SIGNAL ;
+- net6 ( x_f_up0_tvx5 B ) ( x_f_up0_tvx4 B ) ( x_f_up0_tvx31 B ) ( x_f_up0_tvx30 B ) ( x_f_up0_tvx3 B ) ( x_f_up0_tvx29 B ) ( x_f_up0_tvx28 B ) ( x_f_up0_tvx27 B ) ( x_f_up0_tvx2 B ) ( x_f_up0_tvx1 B ) ( x_f_up0_tvx0 B ) + USE SIGNAL ;
+- rst ( g2138 A ) ( g2137 A ) ( g2136 A ) ( g2135 A ) ( g2112 A ) ( g2111 A ) ( g2110 A ) ( g2109 A ) ( g2108 A ) ( g2107 A ) ( g2106 A ) ( g2105 A ) ( g2104 A ) ( g2103 A ) ( g2102 A ) ( g2081 A ) ( g2080 A ) ( g2076 A ) ( g2075 A ) ( g2074 A ) ( g2073 A ) ( g2072 A ) ( g2071 A ) ( g2050 A ) ( g2048 A ) ( g2047 A ) ( g2046 A ) ( g2044 A ) ( g2043 A ) + USE SIGNAL ;
+END NETS
+
+END DESIGN

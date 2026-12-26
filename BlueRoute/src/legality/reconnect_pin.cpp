@@ -53,7 +53,7 @@ bool reconnectPinAtEnd(int id, Witness w) {
   if (old.pins.size() < 2)
     return false;
   const auto pos = crossing(0, w.layer, w.track * KS, w.along * KS);
-  const int radius = 12 * asap7::pitchNm[w.layer] * KS;
+  const int radius = 12 * rule::pitch[w.layer] * KS;
   static const Patch empty;
   for (int u = 0; u < int(old.pins.size()); ++u) {
     const auto &term = net.terms[u];
@@ -67,6 +67,7 @@ bool reconnectPinAtEnd(int id, Witness w) {
     Net cut = net;
     cut.segs = trimmed.runs;
     cut.vias = trimmed.cuts;
+    cut.wjogs = trimmed.jogs;
     auto groups = terminalGroups(id, cut);
     int other = groups[u ? 0 : 1];
     bool isolated = groups[u] != other;

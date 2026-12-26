@@ -16,12 +16,7 @@ class Move {
 public:
   const char *name;
   constexpr Move(const char *label, Proposal fn) : propose(fn), name(label) {}
-  Patch attempt(const Request &r) const {
-    auto edits = propose(r);
-    if (!legalize(r.view.base, edits))
-      edits.clear();
-    return edits;
-  }
+  Patch attempt(const Request &r) const;
 };
 #define BRX_MOVES(X)                                                                                         \
   X(rebuild)                                                                                                 \
@@ -30,6 +25,16 @@ public:
 #define DECLARE_MOVE(name) Patch name(const Request &);
 BRX_MOVES(DECLARE_MOVE)
 #undef DECLARE_MOVE
+// A proposal sets this when the patch it returns is already the fixed point
+// of legalize against r.view.base, so attempt() need not legalize it again.
+void markLegal();
+// The same net ids with identical ordered runs, ordered cuts (with via
+// form) and pins.
+bool samePatch(const Patch &, const Patch &);
+// Threads of the exploring team that ran out of children and wait at its
+// barrier, where they run tasks. A move spawns tasks only while some thread
+// is idle; elsewhere it is 0.
+extern std::atomic<int> idleExplorers;
 struct RunRef {
   int id, index;
 };

@@ -8,7 +8,7 @@ void installTracks(const Design &d) {
   DIEY = d.width * KS;
   // Layers are independent until the cut grids, which read both adjacent
   // track sets. Errors surface in layer order, as in a serial loop.
-  array<exception_ptr, NL> errors;
+  vector<exception_ptr> errors(NL);
 #pragma omp parallel for schedule(dynamic, 1)
   for (int l = 0; l < NL; ++l) try {
     auto &v = TRK[l];
@@ -27,9 +27,24 @@ void installTracks(const Design &d) {
     v.erase(unique(v.begin(), v.end()), v.end());
     if (v.empty())
       throw runtime_error("missing preferred-direction TRACKS for " + string(ly.name));
+    int step = INT_MAX;
     for (size_t j = 1; j < v.size(); ++j)
-      if (v[j] - v[j - 1] < asap7::pitchNm[l] * KS)
-        throw runtime_error("track grid tighter than calibrated pitch on " + string(ly.name));
+      step = min(step, v[j] - v[j - 1]);
+    if (step < rule::pitch[l] * KS) {
+      // DEF tracks tighter than the LEF pitch become the pitch when default
+      // wires and every via landing still keep their spacing to a default
+      // wire on the next track.
+      int widest = rule::halfWidth[l];
+      for (auto [cross, along] : {pair(rule::upperCross[l], rule::upperPad[l]),
+                                  pair(l + 1 < NL ? rule::lowerCross[l + 1] : 0, l + 1 < NL ? rule::lowerPad[l + 1] : 0)})
+        if (cross + rule::halfWidth[l] + rule::fixedSideSpacing(l, 2 * min(cross, along)) > step / KS) {
+          widest = INT_MAX;
+          break;
+        }
+      if (step % KS || widest == INT_MAX || 2 * rule::halfWidth[l] + rule::parallelSpacing[l] > step / KS)
+        throw runtime_error("track grid tighter than the LEF pitch on " + string(ly.name));
+      rule::pitch[l] = step / KS;
+    }
     auto &blocks = firstTrackInBlock[l];
     blocks.resize((limit >> 8) + 1);
     size_t next = 0;
@@ -44,7 +59,7 @@ void installTracks(const Design &d) {
     ly.t0 = v.front();
     ly.tn = int(v.size());
     ly.tp =
-        v.size() > 1 ? int(lround(double(v.back() - v.front()) / (v.size() - 1))) : asap7::pitchNm[l] * KS;
+        v.size() > 1 ? int(lround(double(v.back() - v.front()) / (v.size() - 1))) : rule::pitch[l] * KS;
   } catch (...) {
     errors[l] = current_exception();
   }
@@ -93,10 +108,20 @@ void preventCutRun(int k, const Shape &s, int count, Point step, int dx, int dy)
   (v ? whole.x2 : whole.y2) += int(max(0LL, shift) / KS);
   preventCut(k, whole, dx, dy);
 }
+namespace {
+// Fixed cuts are not counted: keep pin cuts beyond the ADJACENTCUTS
+// distance of them.
+int fixedCutReach(int k) {
+  int space = CI[k].s / KS;
+  if (rule::countsAdjacentCuts(k))
+    space = max(space, rule::adjacentWithin[k]);
+  return CI[k].c / (2 * KS) + space;
+}
+} // namespace
 void installFixedRun(const CutRun &run) {
   const auto &s = run.first;
-  int k = s.layer.size() == 2 && s.layer[0] == 'V' ? s.layer[1] - '1' : -1;
-  if (run.count == 1 || s.clearance || k < 0 || k > 8) {
+  int k = cutLayer(s.layer);
+  if (run.count == 1 || s.clearance || k < 0) {
     Shape e = s;
     for (int i = 0; i < run.count; ++i) {
       installFixed(e, -2, true);
@@ -119,10 +144,10 @@ void installFixedRun(const CutRun &run) {
   }
   if (k >= NL)
     return;
-  int reach = CI[k].c / (2 * KS) + CI[k].s / KS;
+  int reach = fixedCutReach(k);
   preventCutRun(k, s, run.count, run.step, reach, reach);
 }
-bool prepareFixed(Shape s, int owner, bool conservative, FixedRect &out) {
+void prepareFixed(Shape s, int owner, bool conservative, vector<FixedRect> &out, int ownTrack) {
   if (s.clearance) {
     s.x1 -= s.clearance;
     s.y1 -= s.clearance;
@@ -135,23 +160,33 @@ bool prepareFixed(Shape s, int owner, bool conservative, FixedRect &out) {
     throw runtime_error("fixed geometry outside routing coordinate range on " + s.layer);
   if (s.x1 > s.x2 || s.y1 > s.y2)
     throw runtime_error("inverted fixed rectangle on " + s.layer);
-  out = {s.x1, s.y1, s.x2, s.y2, owner, FixedRect::Pad, 0, conservative};
-  if (s.layer == "M1")
-    // Every new M1 via pad is enclosed in pre-existing pin metal.
-    // Its metal adds no lateral spacing demand to the original M1 layout.
-    return conservative;
-  if (s.layer.size() != 2 || s.layer[1] < '1' || s.layer[1] > '7')
-    return false;
-  if (s.layer[0] == 'V') {
-    out.kind = FixedRect::Cut;
-    out.layer = s.layer[1] - '1';
-    return out.layer < NL;
+  auto rect = [&](FixedRect::Kind kind, int layer, int dx = 0, int dy = 0) {
+    FixedRect f{s.x1, s.y1, s.x2, s.y2, owner, kind, (signed char)layer, conservative};
+    f.dx = dx, f.dy = dy, f.ownTrack = ownTrack;
+    out.push_back(f);
+  };
+  if (int p = physicalLayer(s.layer); p >= 0 && rule::minimumCutWidth[p] &&
+                                       min(s.x2 - s.x1, s.y2 - s.y1) >= rule::minimumCutWidth[p]) {
+    // MINIMUMCUT: no single cut of the layer below or above on wide metal.
+    if (p > 0)
+      rect(FixedRect::Exclusion, p - 1, cutHalfX[p - 1], cutHalfY[p - 1]);
+    if (p < NL)
+      rect(FixedRect::Exclusion, p, cutHalfX[p], cutHalfY[p]);
   }
-  if (s.layer[0] != 'M')
-    return false;
-  out.kind = FixedRect::Metal;
-  out.layer = s.layer[1] - '2';
-  return true;
+  if (physicalLayer(s.layer) == 0) {
+    if (conservative)
+      // Every new pin-layer via pad is enclosed in pre-existing pin metal.
+      // Its metal adds no lateral spacing demand to the original pin layout.
+      rect(FixedRect::Exclusion, 0, PIN.padHalf, rule::lowerPad[0]);
+    return;
+  }
+  if (int k = cutLayer(s.layer); k >= 0) {
+    if (k < NL)
+      rect(FixedRect::Cut, k);
+    return;
+  }
+  if (routingLayer(s.layer) >= 0)
+    rect(FixedRect::Metal, routingLayer(s.layer));
 }
 namespace {
 struct MetalReach {
@@ -160,45 +195,54 @@ struct MetalReach {
 MetalReach metalReach(const FixedRect &f) {
   int l = f.layer;
   bool h = LI[l].vert;
-  MetalReach m{(h ? f.y1 : f.x1) * KS, (h ? f.y2 : f.x2) * KS, (h ? f.x1 : f.y1) * KS, (h ? f.x2 : f.y2) * KS,
-               3 * LI[l].w / 2, 0, INT_MIN};
+  int c1 = (h ? f.y1 : f.x1) * KS, c2 = (h ? f.y2 : f.x2) * KS, a = (h ? f.x1 : f.y1) * KS,
+      b = (h ? f.x2 : f.y2) * KS;
   // Imported fixed PG and blockages can have wide, off-track polygons.
   // Include their corner/end and wide-metal spacing in the exclusion.
+  // An owned default wire: a wire on a track closer than the spacing.
+  // A cut landing wider than the wire on a track reaches farther across.
+  int landing = max({LI[l].ext, rule::upperCross[l] * KS, l + 1 < NL ? rule::lowerCross[l + 1] * KS : 0,
+                     l == 0 && !ALT.name.empty() ? ALT.upperCross * KS : 0});
+  MetalReach m{c1, c2, a, b, max(3 * LI[l].w / 2, landing + rule::parallelSpacing[l] * KS), 0, INT_MIN};
   if (f.conservative) {
-    // M2/M3 have no wide-wire PRL spacing table. M4 and above use
-    // three widths beside a wide polygon. isFree already supplies the
-    // longitudinal EOL spacing, so add only the excess at either end.
-    int sideGap = asap7::fixedSideSpacingNm(l, min(m.c2 - m.c1, m.b - m.a) / KS) * KS;
+    // A layer with a wide-wire PRL spacing table keeps three widths
+    // beside a wide polygon. isFree already supplies the longitudinal
+    // EOL spacing, so add only the excess at either end.
+    int sideGap = rule::fixedSideSpacing(l, min(c2 - c1, b - a) / KS) * KS;
     int endGap = LI[l].S;
-    if (l >= 2) {
-      sideGap = max(sideGap, asap7::cornerNm[l] * KS);
-      endGap = max(sideGap, max(LI[l].S, 48 * KS));
-    } else if (m.c2 - m.c1 != LI[l].w || !onTrack(l, m.c1 + LI[l].ext)) {
-      sideGap = asap7::cornerNm[l] * KS;
+    if (rule::wideTable[l]) {
+      sideGap = max(sideGap, rule::corner[l] * KS);
+      endGap = max(sideGap, LI[l].S);
+    } else if (c2 - c1 != LI[l].w || !onTrack(l, c1 + LI[l].ext)) {
+      sideGap = max(rule::corner[l], rule::parallelSpacing[l]) * KS;
     }
-    m.reach = LI[l].ext + sideGap;
+    m.reach = landing + sideGap;
     m.extra = max(0, endGap - LI[l].S);
-    if (l == 2 || l == 3)
-      m.tipReach = LI[l].ext + asap7::pitchNm[l] * KS;
+    if (rule::minimumOverlap(l))
+      m.tipReach = LI[l].ext + rule::pitch[l] * KS;
+  } else if (f.ownTrack != INT_MIN && rule::corner[l]) {
+    // An off-track lead (installed with its own track): a wire on a track
+    // beyond its reach whose edge lies within the convex-corner spacing of
+    // the lead's edge must not end within that spacing of the lead's tips.
+    m.tipReach = LI[l].ext + rule::corner[l] * KS;
   }
   return m;
 }
 // Install one prepared rectangle on the routing tracks with index in
 // [first, last). Fixed-end records go to `ends`.
 void applyFixed(const FixedRect &f, int first, int last, unordered_map<int, FixedEnds> &ends) {
-  if (f.kind == FixedRect::Pad) {
-    preventCut(0, {"", f.x1, f.y1, f.x2, f.y2}, 9, 11);
+  if (f.kind == FixedRect::Exclusion) {
+    preventCut(f.layer, {"", f.x1, f.y1, f.x2, f.y2}, f.dx, f.dy);
     return;
   }
   if (f.kind == FixedRect::Cut) {
-    int k = f.layer;
-    if (!f.conservative && k == 0 && (f.x2 - f.x1 == 18 || f.x2 - f.x1 == 19) && f.y2 - f.y1 == 18 &&
-        (f.y1 + f.y2) / 2 >= 0 && (f.x1 + f.x2) / 2 >= 0 && (f.y1 + f.y2) / 2 <= DIEX / KS &&
-        (f.x1 + f.x2) / 2 <= DIEY / KS)
+    int k = f.layer, w = f.x2 - f.x1;
+    if (!f.conservative && k == 0 && (w == 2 * cutHalfX[0] || w == 2 * cutHalfX[0] + 1) &&
+        f.y2 - f.y1 == 2 * cutHalfY[0] && (f.y1 + f.y2) / 2 >= 0 && (f.x1 + f.x2) / 2 >= 0 &&
+        (f.y1 + f.y2) / 2 <= DIEX / KS && (f.x1 + f.x2) / 2 <= DIEY / KS)
       CUT[0].add((f.y1 + f.y2) / 2 * KS, (f.x1 + f.x2) / 2 * KS, f.owner);
     else
-      preventCut(k, {"", f.x1, f.y1, f.x2, f.y2}, CI[k].c / (2 * KS) + CI[k].s / KS,
-                 CI[k].c / (2 * KS) + CI[k].s / KS);
+      preventCut(k, {"", f.x1, f.y1, f.x2, f.y2}, fixedCutReach(k), fixedCutReach(k));
     return;
   }
   int l = f.layer;
@@ -216,18 +260,69 @@ void applyFixed(const FixedRect &f, int first, int last, unordered_map<int, Fixe
     }
   for (int i = max(first, lowerTrackIndex(l, c1 - reach + 1)); i < last && tracks[i] < c2 + reach; ++i) {
     int t = tracks[i];
-    OCC[l].add(t, a - extra, b + extra, f.owner,
-               !f.conservative || (c1 == t - LI[l].ext && c2 == t + LI[l].ext && !extra));
+    // Metal off this track (a conservative or an off-track lead's rectangle)
+    // is an exclusion here: its corners are its fixed ends on the tracks
+    // beyond.
+    OCC[l].add(t, a - extra, b + extra, f.ownTrack == INT_MIN || t == f.ownTrack ? f.owner : -2,
+               (!f.conservative && f.ownTrack == INT_MIN) || (c1 == t - LI[l].ext && c2 == t + LI[l].ext && !extra));
   }
 }
 } // namespace
-void installFixed(Shape s, int owner, bool conservative) {
-  FixedRect f;
-  if (!prepareFixed(move(s), owner, conservative, f))
-    return;
-  if (f.kind == FixedRect::Metal && f.conservative)
-    OCC[f.layer].overlappingFixed = true;
-  applyFixed(f, 0, INT_MAX, fixedEnds[f.kind == FixedRect::Metal ? f.layer : 0]);
+void installFixed(Shape s, int owner, bool conservative, int ownTrack) {
+  vector<FixedRect> rects;
+  prepareFixed(move(s), owner, conservative, rects, ownTrack);
+  for (const auto &f : rects) {
+    if (f.kind == FixedRect::Metal && f.conservative)
+      OCC[f.layer].overlappingFixed = true;
+    applyFixed(f, 0, INT_MAX, fixedEnds[f.kind == FixedRect::Metal ? f.layer : 0]);
+    // An off-track lead's tips: kept apart as lead tips, and every list it
+    // added to (after sortFixedEnds) sorted again.
+    if (f.kind != FixedRect::Metal || f.conservative || f.ownTrack == INT_MIN)
+      continue;
+    auto m = metalReach(f);
+    if (m.tipReach == INT_MIN)
+      continue;
+    const int l = f.layer;
+    const auto &tracks = TRK[l];
+    for (int i = lowerTrackIndex(l, m.c1 - m.tipReach + 1); i < int(tracks.size()) && tracks[i] < m.c2 + m.tipReach;
+         ++i) {
+      int t = tracks[i];
+      if (t > m.c1 - m.reach && t < m.c2 + m.reach)
+        continue;
+      auto &tips = leadTips[l][t];
+      tips.low.push_back(m.a);
+      tips.high.push_back(m.b);
+      // No cut landing on this track may end within the corner spacing
+      // before a tip (padFacesLeadTip): exclude those cut centres on the cut
+      // layers below and above.
+      const int gap = rule::corner[l] * KS;
+      for (int k : {l, l + 1}) {
+        if (k >= NL)
+          continue;
+        int pad = (k == l ? rule::upperPad[k] : rule::lowerPad[k]) * KS;
+        for (auto [lo, hi] : {pair<int, int>{m.a - gap - pad + KS, m.a - pad}, {m.b + pad, m.b + gap + pad - KS}}) {
+          // A layer with vert tracks runs along x (track = y).
+          if (LI[l].vert)
+            preventCut(k, {"", lo / KS, t / KS, hi / KS, t / KS}, 0, 0);
+          else
+            preventCut(k, {"", t / KS, lo / KS, t / KS, hi / KS}, 0, 0);
+        }
+      }
+      for (auto *e : {&fixedEnds[l][t], &tips})
+        for (auto list : {&e->low, &e->high}) {
+          sort(list->begin(), list->end());
+          list->erase(unique(list->begin(), list->end()), list->end());
+        }
+    }
+  }
+}
+FixedSpan fixedSpan(const Shape &s, bool conservative) {
+  int l = routingLayer(s.layer);
+  if (l < 0)
+    return {};
+  FixedRect f{s.x1, s.y1, s.x2, s.y2, -2, FixedRect::Metal, (signed char)l, conservative};
+  auto m = metalReach(f);
+  return {l, m.c1, m.c2, m.a, m.b, m.reach, m.extra};
 }
 void installFixedBatch(const vector<vector<FixedRect>> &chunks, const vector<CutRun> &runs) {
   // Each cut grid takes its rectangles in order. Metal splits further by
@@ -235,12 +330,13 @@ void installFixedBatch(const vector<vector<FixedRect>> &chunks, const vector<Cut
   // thus sees the serial sequence of insertions.
   constexpr int pieces = 32;
   auto isCut = [](const string &layer) {
-    return layer.size() == 2 && layer[0] == 'V' && layer[1] >= '1' && layer[1] - '1' < NL;
+    int k = cutLayer(layer);
+    return k >= 0 && k < NL;
   };
   struct Partition {
-    array<vector<const FixedRect *>, NL *(pieces + 1)> jobs;
-    array<bool, NL> conservative{};
-    array<vector<const CutRun *>, NL> runs;
+    vector<vector<const FixedRect *>> jobs = vector<vector<const FixedRect *>>(NL * (pieces + 1));
+    vector<char> conservative = vector<char>(NL);
+    vector<vector<const CutRun *>> runs = vector<vector<const CutRun *>>(NL);
   };
   const size_t count = min<size_t>(omp_get_max_threads(), max<size_t>(chunks.size(), 1));
   vector<Partition> parts(count);
@@ -251,7 +347,7 @@ void installFixedBatch(const vector<vector<FixedRect>> &chunks, const vector<Cut
     for (size_t c = chunks.size() * i / count; c < chunks.size() * (i + 1) / count; ++c)
       for (const auto &f : chunks[c]) {
         if (f.kind != FixedRect::Metal) {
-          part.jobs[f.kind == FixedRect::Pad ? 0 : f.layer].push_back(&f);
+          part.jobs[f.layer].push_back(&f);
           continue;
         }
         if (f.conservative)
@@ -265,11 +361,11 @@ void installFixedBatch(const vector<vector<FixedRect>> &chunks, const vector<Cut
       }
     for (size_t j = runs.size() * i / count; j < runs.size() * (i + 1) / count; ++j)
       if (isCut(runs[j].first.layer))
-        part.runs[runs[j].first.layer[1] - '1'].push_back(&runs[j]);
+        part.runs[cutLayer(runs[j].first.layer)].push_back(&runs[j]);
   }
   for (const auto &part : parts)
     for (int l = 0; l < NL; ++l)
-      OCC[l].overlappingFixed |= part.conservative[l];
+      OCC[l].overlappingFixed |= bool(part.conservative[l]);
   vector<unordered_map<int, FixedEnds>> ends(NL * pieces);
   vector<exception_ptr> errors(NL);
 #pragma omp parallel for schedule(dynamic, 1)
@@ -316,6 +412,9 @@ void trackRange(FixedRect &f) {
   f.first = lowerTrackIndex(l, m.c1 - reach + 1);
   f.last = lowerTrackIndex(l, m.c2 + reach);
 }
+bool approachDead(int l, int q, int along, int pad, const vector<int> &low, const vector<int> &high) {
+  return padFacesLeadTip(l, q, along - pad, along + pad, low, high);
+}
 // Reserve a crossing off the private macro lead. A minimum-area M5
 // landing can fit between two M6 tracks without reaching either one.
 bool reserveMacroExit(int id, Term &term, Via arrival) {
@@ -335,8 +434,11 @@ bool reserveMacroExit(int id, Term &term, Via arrival) {
            (arrival.x == x && arrival.y == y || CUT[k].conflict1({arrival.x, arrival.y, id}, x, y))) ||
           CUT[k].check(x, y, id) != 0)
         continue;
+      // The cut's landing on the next layer must not face a lead tip.
+      if (approachDead(next, q, track, (next < l ? rule::lowerPad[k] : rule::upperPad[k]) * KS))
+        continue;
       int lo = min(at, q) - LI[l].pad, hi = max(at, q) + LI[l].pad;
-      int half = max(LI[next].pad, asap7::minLengthNm[next] * KS / 2);
+      int half = max(LI[next].pad, rule::minLength[next] * KS / 2);
       if (!OCC[l].isFree(track, lo, hi, id) || !OCC[next].isFree(q, track - half, track + half, id))
         continue;
       OCC[l].add(track, lo, hi, id);
@@ -368,19 +470,85 @@ void toggleMacroClaims(bool install) {
         CUT[k].del(x, y, id, true);
     }
 }
+// Whether another net's metal overlaps any interval a claimed exit holds:
+// its crossing and landing reservations and the wide landings of its
+// provisional cut. Read from the occupancy itself, not from a claim record.
+bool macroExitOverlapped(int id, const Term &t) {
+  auto [k, x, y] = t.macroExit;
+  if (k < 0)
+    return false;
+  vector<Iv> hits;
+  // conflicts() widens by the layer spacing: narrow by it for plain overlap.
+  auto covered = [&](int l, int tr, int lo, int hi) {
+    hits.clear();
+    OCC[l].conflicts(tr, lo + LI[l].S, hi - LI[l].S, id, hits);
+    return !hits.empty();
+  };
+  for (auto [l, tr, lo, hi] : t.resv)
+    if (covered(l, tr, lo, hi))
+      return true;
+  bool any = false;
+  wideLandingTracks(k, x, y, [&](int l, int tr, int lo, int hi) {
+    any = covered(l, tr, lo, hi);
+    return !any;
+  });
+  return any;
+}
+void releaseMacroExit(int id, Term &t) {
+  auto [k, x, y] = t.macroExit;
+  if (k < 0)
+    return;
+  for (auto [l, tr, lo, hi] : t.resv)
+    OCC[l].del(tr, lo, hi, id);
+  CUT[k].del(x, y, id, true);
+  t.resv.clear();
+  t.macroExit = {-1, 0, 0};
+}
+// Claimed macro exits that other nets' metal overlaps. connectMacroPorts
+// keeps this at zero.
+int overlappedMacroExits() {
+  int bad = 0;
+  for (int id = 0; id < int(NETS.size()); ++id)
+    for (const auto &t : NETS[id].terms)
+      bad += macroExitOverlapped(id, t);
+  return bad;
+}
 void reservePorts() {
   constexpr int reach = 3000;
   for (size_t i = 0; i < NETS.size(); ++i)
     for (auto &t : NETS[i].terms)
-      if (t.macroPort) {
+      if (t.privateLead)
+        continue; // after pin access: reserveLeadExits
+      else if (t.macroPort) {
         if (t.macroExit[0] < 0)
           reserveMacroExit(i, t, {-1, 0, 0});
       } else if (t.ioL >= 0) {
         int l = t.ioL, a = t.ioa, p = LI[l].pad;
         bool lower = a < (LI[l].vert ? DIEY : DIEX) / 2;
         int lo = a - p - (lower ? 0 : reach), hi = a + p + (lower ? reach : 0);
+        // The reservation reaches a track of an adjacent layer inward, where
+        // the port can leave through a cut.
+        for (int k : {l - 1, l + 1})
+          if (k >= 0 && k < NL) {
+            int c = lower ? trackCeil(k, a) : trackFloor(k, a);
+            if (onTrack(k, c) && lower)
+              hi = max(hi, c + p);
+            else if (onTrack(k, c))
+              lo = min(lo, c - p);
+          }
         if (OCC[l].isFree(t.iot, lo, hi, i))
           OCC[l].add(t.iot, lo, hi, i);
+      }
+}
+// A private off-track lead is short and ends on layer 1; once pin access
+// has claimed its escapes, keep one crossing off each lead free so later
+// wires cannot box it in. Its top cut sits at the anchor.
+void reserveLeadExits() {
+  for (size_t i = 0; i < NETS.size(); ++i)
+    for (auto &t : NETS[i].terms)
+      if (t.privateLead && t.macroExit[0] < 0) {
+        int l = t.ioL;
+        reserveMacroExit(i, t, {l, LI[l].vert ? t.iot : t.ioa, LI[l].vert ? t.ioa : t.iot});
       }
 }
 } // namespace brx::io

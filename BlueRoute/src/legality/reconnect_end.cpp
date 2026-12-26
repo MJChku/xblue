@@ -14,9 +14,13 @@ bool bridgeCut(int id, int layer, Via center, Tree trimmed, const AcceptTree &im
   Net net = NETS[id];
   net.segs = trimmed.runs;
   net.vias = trimmed.cuts;
+  net.wjogs = trimmed.jogs;
   auto groups = terminalGroups(id, net);
   set<int> roots(groups.begin(), groups.end());
   if (roots.size() == 1) {
+    // The terminals stay joined without the cut; metal that hung only on
+    // it goes with it.
+    dropFloating(id, trimmed);
     Patch patch{{id, trimmed}};
     View after{empty, patch};
     if (!legalLocalEdit(id, patch, false) || !improves(patch.at(id), after))
@@ -26,7 +30,7 @@ bool bridgeCut(int id, int layer, Via center, Tree trimmed, const AcceptTree &im
   }
   if (roots.size() != 2)
     return false;
-  const int radius = 8 * KS * asap7::pitchNm[layer];
+  const int radius = 8 * KS * rule::pitch[layer];
   vector<Anchor> sites[2];
   for (auto [s, group] : componentRuns(id, net)) {
     if (!roots.count(group) || abs(s.t - cross(s.L, center)) > radius)
@@ -54,6 +58,7 @@ bool bridgeCut(int id, int layer, Via center, Tree trimmed, const AcceptTree &im
     auto &t = patch.at(id);
     t.runs.insert(t.runs.end(), path.runs.begin(), path.runs.end());
     t.cuts.insert(t.cuts.end(), path.cuts.begin(), path.cuts.end());
+    dropFloating(id, t);
     const int previous = NETS[id].routingTop;
     for (auto v : path.cuts)
       NETS[id].routingTop = max(NETS[id].routingTop, v.k);
@@ -66,7 +71,9 @@ bool bridgeCut(int id, int layer, Via center, Tree trimmed, const AcceptTree &im
     return true;
   };
   JoiningPath path;
-  return intervalBridge(id, MAXL, sites[0], sites[1], path, accept, SIZE_MAX, passable);
+  const int cx = center.x, cy = center.y;
+  const array<int, 4> box{cx - radius, cy - radius, cx + radius, cy + radius};
+  return intervalBridge(id, MAXL, sites[0], sites[1], path, accept, SIZE_MAX, passable, false, &box);
 }
 } // namespace
 bool reconnectEnd(int id, Witness w) {

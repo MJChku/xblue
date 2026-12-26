@@ -1,0 +1,24 @@
+VERSION 5.8 ;
+MACRO dual_lead_macro
+  CLASS BLOCK ;
+  ORIGIN 0 0 ;
+  SIZE 1.000 BY 1.000 ;
+  SYMMETRY X Y R90 ;
+  PIN out
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER M4 ;
+      RECT 0.976 0.416 1.000 0.440 ;
+    END
+  END out
+  PIN other
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER M4 ;
+      RECT 0.976 0.464 1.000 0.488 ;
+    END
+  END other
+END dual_lead_macro
+END LIBRARY

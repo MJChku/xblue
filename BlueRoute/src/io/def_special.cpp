@@ -9,7 +9,22 @@ struct WirePoint {
   Point p;
   int extension;
 };
-void wire(Reader &r, Design &d, const string &layer, int width, WirePoint a, WirePoint b) {
+// OpenROAD reads a special-net box without SHAPE as a path whose ends
+// extend by half its width (drt io getSBoxCoords and setNets). A RECT takes
+// the direction of its even sides, the narrower one when both are even.
+Shape shapeless(Shape s) {
+  int dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+  bool xEven = dx % 2 == 0, yEven = dy % 2 == 0;
+  if (yEven && (!xEven || dy < dx)) {
+    s.x1 -= dy / 2;
+    s.x2 += dy / 2;
+  } else if (xEven) {
+    s.y1 -= dx / 2;
+    s.y2 += dx / 2;
+  }
+  return s;
+}
+void wire(Reader &r, Design &d, const string &layer, int width, WirePoint a, WirePoint b, bool shaped) {
   int h = width / 2;
   if (a.p.x == b.p.x && a.p.y == b.p.y)
     return;
@@ -18,8 +33,9 @@ void wire(Reader &r, Design &d, const string &layer, int width, WirePoint a, Wir
     r.error("diagonal special wire on " + layer);
   if (horizontal ? a.p.x > b.p.x : a.p.y > b.p.y)
     std::swap(a, b);
-  d.fixed.push_back({layer, a.p.x - (horizontal ? a.extension : h), a.p.y - (horizontal ? h : a.extension),
-                     b.p.x + (horizontal ? b.extension : h), b.p.y + (horizontal ? h : b.extension)});
+  int ea = a.extension + (shaped ? 0 : h), eb = b.extension + (shaped ? 0 : h);
+  d.fixed.push_back({layer, a.p.x - (horizontal ? ea : h), a.p.y - (horizontal ? h : ea),
+                     b.p.x + (horizontal ? eb : h), b.p.y + (horizontal ? h : eb)});
 }
 // Group consecutive equal cut rectangles at a constant pitch.
 vector<CutRun> cutRuns(const vector<Shape> &shapes, const Library &lib) {
@@ -112,8 +128,10 @@ bool readPaths(Reader &r, Design &d, const Design &definitions, const Library &l
                size_t stop, bool batch) {
   string layer;
   int width = 0;
+  bool shaped = false;
   std::optional<WirePoint> last;
   auto start = [&]() {
+    shaped = false;
     layer = r.take();
     auto it = lib.layers.find(layer);
     if (it == lib.layers.end() || it->second.type != "ROUTING")
@@ -142,12 +160,14 @@ bool readPaths(Reader &r, Design &d, const Design &definitions, const Library &l
           r.take();
       } else if (key == "SHAPE" || key == "MASK") {
         r.take();
+        shaped |= key == "SHAPE";
       } else if (key == "RECT") {
         string l = r.take();
         if (r.accept("MASK"))
           r.integer();
         auto a = r.point(), b = r.point();
-        d.fixed.push_back({l, a.x, a.y, b.x, b.y});
+        Shape box{l, a.x, a.y, b.x, b.y};
+        d.fixed.push_back(shaped ? box : shapeless(box));
         layer.clear();
         last.reset();
       } else if (key == "POLYGON") {
@@ -189,7 +209,7 @@ bool readPaths(Reader &r, Design &d, const Design &definitions, const Library &l
       if (last) {
         if (!width)
           r.error("zero-width special wire");
-        wire(r, d, layer, width, *last, next);
+        wire(r, d, layer, width, *last, next, shaped);
       }
       last = next;
     } else if (last) {

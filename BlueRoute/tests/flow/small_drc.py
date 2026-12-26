@@ -21,7 +21,10 @@ for name, master in (("direct", "direct"), ("recessed", "recessed"), ("interior"
                      ("via-name", "recessed"), ("through-pins", "direct"), ("upper-end", "direct"),
                      ("upper-through", "direct"), ("macro-landing", "interior"),
                      ("opposite-ends", "direct"), ("subtree-bridge", "direct"),
-                     ("macro-upper", "upper_macro")):
+                     ("macro-upper", "upper_macro"), ("pg-lead-base", "pg-lead"),
+                     ("pg-lead-pin", "pg-lead"), ("pg-lead-rect", "pg-lead"),
+                     ("pg-lead-wire", "pg-lead"), ("pg-lead-far-rect", "pg-lead"),
+                     ("pg-lead-far-wire", "pg-lead"), ("dual-lead", "dual-lead")):
     source = root / "tests" / "flow" / name
     lef = source.with_name(master + ".lef")
     routed = work / (name + ".def")
@@ -44,16 +47,26 @@ for name, master in (("direct", "direct"), ("recessed", "recessed"), ("interior"
         for origin in (1080, 2160, 2700, 3240, 3780):
             assert f"( {origin+62} 1125 )" in text
     grid = "GCELLGRID X 0 DO 11 STEP 570 ;\nGCELLGRID Y 0 DO 11 STEP 570 ;\n"
-    normalized = work / (name + "-checked.def")
-    normalized.write_text(text.replace("COMPONENTS ", grid + "COMPONENTS ", 1))
-    report = work / (name + ".rpt")
-    report.unlink(missing_ok=True)
-    tcl = work / (name + ".tcl")
-    tcl.write_text(f"set_thread_count 1\nread_lef {{{tech}}}\nread_lef {{{lef}}}\n"
-                   f"read_def {{{normalized}}}\ndrt::check_drc -output_file {{{report}}}\n")
-    with (work / (name + "-drc.log")).open("w") as log:
-        subprocess.run([probe.OR, "-no_init", "-exit", str(tcl)], stdout=log, stderr=log, check=True)
-    counts[name] = re.findall(r"^violation type: (.+)$", report.read_text(), re.M)
+    # pg-lead-*: a macro lead beside a wide M4 VDD pin, RECT or wire needs the
+    # 72 nm PRL spacing; drt extends a special box without SHAPE by half its
+    # width (review round 3, finding 1). pg-lead-far-*: the box starts 60 nm
+    # further out, so only that extension separates the lead from the box.
+    # These cases also check their unrouted input, so a marker on the routed
+    # DEF belongs to the router.
+    checks = [(name, text)]
+    if name.startswith(("pg-lead", "dual-lead")):
+        checks.append((name + "-unrouted", source.with_suffix(".def").read_text(encoding="utf-8")))
+    for tag, body in checks:
+        normalized = work / (tag + "-checked.def")
+        normalized.write_text(body.replace("COMPONENTS ", grid + "COMPONENTS ", 1))
+        report = work / (tag + ".rpt")
+        report.unlink(missing_ok=True)
+        tcl = work / (tag + ".tcl")
+        tcl.write_text(f"set_thread_count 1\nread_lef {{{tech}}}\nread_lef {{{lef}}}\n"
+                       f"read_def {{{normalized}}}\ndrt::check_drc -output_file {{{report}}}\n")
+        with (work / (tag + "-drc.log")).open("w") as log:
+            subprocess.run([probe.OR, "-no_init", "-exit", str(tcl)], stdout=log, stderr=log, check=True)
+        counts[tag] = re.findall(r"^violation type: (.+)$", report.read_text(), re.M)
 path = work / "drc.json"
 path.write_text(json.dumps(counts, indent=2) + "\n")
 print(path.read_text())

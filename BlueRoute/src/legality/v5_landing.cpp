@@ -7,21 +7,23 @@ namespace brx {
 // Try embedding its whole horizontal branch on M4 between the same M5
 // trunks. Only the branch and its incident contacts may move.
 void lowerV5Branches() {
+  if (FLUSH < 0)
+    return;
   for (int id = 0; id < int(layouts.size()); ++id) {
     const auto &tree = layouts[id];
-    if (none_of(tree.cuts.begin(), tree.cuts.end(), [](Via c) { return c.k == 4; }))
+    if (none_of(tree.cuts.begin(), tree.cuts.end(), [](Via c) { return c.k == FLUSH; }))
       continue;
     for (size_t j = 0; j < tree.runs.size();) {
       Seg s = tree.runs[j++];
-      if (s.L != 4)
+      if (s.L != FLUSH)
         continue;
-      int anchor = trackCeil(2, s.t);
+      int anchor = trackCeil(FLUSH - 2, s.t);
       for (int i = 0; i < 33; ++i) {
-        int tr = trackStep(2, anchor, i % 2 ? -(i + 1) / 2 : i / 2);
-        if (!onTrack(2, tr) || !OCC[2].isFree(tr, s.a - LI[2].pad, s.b + LI[2].pad, id))
+        int tr = trackStep(FLUSH - 2, anchor, i % 2 ? -(i + 1) / 2 : i / 2);
+        if (!onTrack(FLUSH - 2, tr) || !OCC[FLUSH - 2].isFree(tr, s.a - LI[FLUSH - 2].pad, s.b + LI[FLUSH - 2].pad, id))
           continue;
         Patch p{{id, tree}};
-        if (!changeBranchLayer(p.at(id), id, j - 1, 2, tr) || !legalLocalEdit(id, p, false))
+        if (!changeBranchLayer(p.at(id), id, j - 1, FLUSH - 2, tr) || !legalLocalEdit(id, p, false))
           continue;
         publish(p);
         j = 0;

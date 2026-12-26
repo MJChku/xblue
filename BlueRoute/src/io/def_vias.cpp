@@ -56,7 +56,7 @@ void readDefVia(Reader &r, Design &d, const Library &lib) {
     };
     if (!type(bottom, "ROUTING") || !type(cut, "CUT") || !type(top, "ROUTING") || bottom == top)
       r.error("invalid generated via layers on " + name);
-    if (!shapes.empty() || top.empty() || size.x <= 0 || size.y <= 0 || spacing.x < 0 || spacing.y < 0 ||
+    if (!shapes.empty() || top.empty() || size.x <= 0 || size.y <= 0 || (spacing.x < 0 && cols > 1) || (spacing.y < 0 && rows > 1) ||
         rows < 1 || cols < 1 || 1LL * rows * cols > 1000000 ||
         std::min({lower.x, lower.y, upper.x, upper.y}) < 0)
       r.error("invalid generated via " + name);

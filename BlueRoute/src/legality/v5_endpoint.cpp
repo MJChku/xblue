@@ -5,14 +5,14 @@
 
 namespace brx {
 namespace {
-constexpr int m6 = 4;
+const int &m6 = FLUSH; // routing layer above the flush cut
 pair<int, int> upperSpan(Via cut) {
-  int half = cut.k == m6 ? asap7::upperPadNm[m6] : asap7::lowerPadNm[m6 + 1];
+  int half = cut.k == m6 ? rule::upperPad[m6] : rule::lowerPad[m6 + 1];
   int x = cut.y / KS;
   if (cut.form == ViaForm::leftM6)
-    return {x - 12, x + 34};
+    return {x - flushNear(), x + flushFar()};
   if (cut.form == ViaForm::rightM6)
-    return {x - 34, x + 12};
+    return {x - flushFar(), x + flushNear()};
   return {x - half, x + half};
 }
 // The cut has to touch the vertical edge of the merged M6 polygon. Check
@@ -49,14 +49,14 @@ bool retainsContacts(const Net &net, const Seg &before, const Seg &run, Via oldC
   // Avoid any run that could merge with the emitted polygon, or touch it
   // across tracks. Its effective endpoints would require the full union.
   for (const auto &s : net.segs)
-    if (&s != &run && s.L == m6 && abs(s.t / KS - run.t / KS) <= 2 * asap7::halfWidthNm[m6] &&
+    if (&s != &run && s.L == m6 && abs(s.t / KS - run.t / KS) <= 2 * rule::halfWidth[m6] &&
         s.a - LI[m6].pad < max(hi, oldHi) * KS + LI[m6].S &&
         s.b + LI[m6].pad > min(lo, oldLo) * KS - LI[m6].S)
       return false;
   for (const auto *cuts : {&net.vias, &net.leadCuts})
     for (const auto &v : *cuts) {
       if (&v == &net.vias[cutIndex] || (v.k != m6 && v.k != m6 + 1) ||
-          abs(v.x / KS - run.t / KS) > 2 * asap7::halfWidthNm[m6])
+          abs(v.x / KS - run.t / KS) > 2 * rule::halfWidth[m6])
         continue;
       auto [a, b] = upperSpan(v);
       if (a <= oldHi && b >= oldLo && (a > hi || b < lo))
@@ -70,18 +70,34 @@ EndResult fitEnd(int id, Net &net, int cutIndex, Seg &run, bool left, const Patc
   const int x = cut.y / KS, row = run.t / KS, pad = LI[m6].pad / KS;
   int lo = (run.a - LI[m6].pad) / KS, hi = (run.b + LI[m6].pad) / KS;
   if (left) {
-    lo = x - 12;
-    hi = max(hi, lo + asap7::minLengthNm[m6]);
+    lo = x - flushNear();
+    hi = max(hi, lo + rule::minLength[m6]);
   } else {
-    hi = x + 12;
-    lo = min(lo, hi - asap7::minLengthNm[m6]);
+    hi = x + flushNear();
+    lo = min(lo, hi - rule::minLength[m6]);
   }
   if (lo < 0 || hi > DIEY / KS)
     return EndResult::dieEdge;
+  // The writer merges the net's runs on the track that the fitted span
+  // comes within the same-track spacing of (mergeRuns): the cut lands on
+  // that polygon, whose flush end must stay at the cut.
+  int spanLo = lo * KS, spanHi = hi * KS;
+  for (bool grew = true; grew;) {
+    grew = false;
+    for (const auto &s : net.segs)
+      if (&s != &run && s.L == m6 && s.t == run.t && s.a - LI[m6].pad < spanHi + LI[m6].S &&
+          s.b + LI[m6].pad > spanLo - LI[m6].S &&
+          (s.a - LI[m6].pad < spanLo || s.b + LI[m6].pad > spanHi)) {
+        spanLo = min(spanLo, s.a - LI[m6].pad), spanHi = max(spanHi, s.b + LI[m6].pad);
+        grew = true;
+      }
+  }
+  if (left ? spanLo < lo * KS : spanHi > hi * KS)
+    return EndResult::contact;
   for (const auto *cuts : {&net.vias, &net.leadCuts})
     for (const auto &v : *cuts) {
-      if (&v == &cut || (v.k != 4 && v.k != 5) || v.x != run.t || v.y < run.a - LI[m6].pad ||
-          v.y > run.b + LI[m6].pad)
+      if (&v == &cut || (v.k != FLUSH && v.k != FLUSH + 1) || v.x != run.t ||
+          v.y < min(run.a - LI[m6].pad, spanLo) || v.y > max(run.b + LI[m6].pad, spanHi))
         continue;
       // The deck evaluates both opposite vertical ends of a single M6
       // polygon together. Two individually flush V5s at opposite ends
@@ -101,7 +117,7 @@ EndResult fitEnd(int id, Net &net, int cutIndex, Seg &run, bool left, const Patc
   }
   for (auto p : pinGeometry[id]) {
     auto r = p.rect;
-    if (r.layer != m6 + 1 || r.y1 > row + 16 || r.y2 < row - 16)
+    if (r.layer != m6 + 1 || r.y1 > row + rule::halfWidth[m6] || r.y2 < row - rule::halfWidth[m6])
       continue;
     if (r.x2 >= (run.a - LI[m6].pad) / KS && r.x1 <= (run.b + LI[m6].pad) / KS &&
         (left ? r.x1 < lo : r.x2 > hi))
@@ -110,14 +126,25 @@ EndResult fitEnd(int id, Net &net, int cutIndex, Seg &run, bool left, const Patc
   static const Patch empty;
   View board{neighbors, empty};
   for (auto iv : nearby(board, m6, run.t, lo * KS - LI[m6].S + 1, hi * KS + LI[m6].S - 1))
-    if (iv.net != id && iv.net != fixedOwner(id) && !isHalo(iv.net))
+    if (iv.net != id && iv.net != fixedOwner(id) && iv.net != haloOwner(id) && (!isHalo(iv.net) || iv.hard))
       return EndResult::occupied;
+  // The writer does not merge the net's fixed metal (a pin) on the track
+  // with the route: a fitted end does not move to within the same-track
+  // gap of it, nor onto it (that moves the polygon end off the cut).
+  for (auto iv : nearby(board, m6, run.t, lo * KS - LI[m6].S + 1, hi * KS + LI[m6].S - 1)) {
+    if (iv.net != fixedOwner(id) || !iv.physical)
+      continue;
+    auto gap = [&](int a, int b) { return max(iv.lo - b, a - iv.hi); };
+    int old = gap(run.a - LI[m6].pad, run.b + LI[m6].pad);
+    if (old > 0 && gap(lo * KS, hi * KS) < old)
+      return EndResult::pin;
+  }
   for (int sign : {-1, 1}) {
-    int tr = run.t + sign * asap7::pitchNm[m6] * KS;
-    for (auto iv : nearby(board, m6, tr, (lo - 80) * KS, (hi + 80) * KS)) {
+    int tr = run.t + sign * rule::pitch[m6] * KS;
+    for (auto iv : nearby(board, m6, tr, (lo - 2 * rule::corner[m6]) * KS, (hi + 2 * rule::corner[m6]) * KS)) {
       if (!iv.physical || isHalo(iv.net))
         continue;
-      if (asap7::facingEnds(lo * KS - iv.hi, m6) || asap7::facingEnds(iv.lo - hi * KS, m6))
+      if (rule::facingEnds(lo * KS - iv.hi, m6) || rule::facingEnds(iv.lo - hi * KS, m6))
         return EndResult::corner;
     }
   }
@@ -127,9 +154,10 @@ EndResult fitEnd(int id, Net &net, int cutIndex, Seg &run, bool left, const Patc
   run.b = (hi - pad) * KS;
   cut.form = left ? ViaForm::leftM6 : ViaForm::rightM6;
   bool windowSafe = true;
-  int pitch = asap7::pitchNm[m6];
-  if (boundarySide(row, 16, 27, true) || boundarySide(x, 12, 34, false) ||
-      boundarySide(row - pitch, 16, 27, true) == 1 || boundarySide(row + pitch, 16, 27, true) == -1) {
+  int pitch = rule::pitch[m6];
+  const int half = rule::halfWidth[m6], lower = rule::lowerPad[m6];
+  if (boundarySide(row, half, lower, true) || boundarySide(x, flushNear(), flushFar(), false) ||
+      boundarySide(row - pitch, half, lower, true) == 1 || boundarySide(row + pitch, half, lower, true) == -1) {
     Patch proposed;
     proposed[id].runs = net.segs;
     proposed[id].cuts = net.vias;
@@ -171,6 +199,7 @@ Net finalNet(int id, const Tree &t) {
   Net n = NETS[id];
   n.segs = t.runs;
   n.vias = t.cuts;
+  n.wjogs = t.jogs;
   // Macro access cuts retain their immutable coordinates. Their actual M6
   // end geometry participates in the very same fit as a routed V5.
   n.leadCuts.erase(remove_if(n.leadCuts.begin(), n.leadCuts.end(),
@@ -196,7 +225,9 @@ vector<Via> blockedLandings(int id, const Tree &t, const Patch &neighbors) {
       blocked.push_back(n.vias[i]);
   return blocked;
 }
-void fitV5Ends() {
+int fitV5Ends(const vector<int> *only) {
+  if (FLUSH < 0)
+    return 0;
   int fitted = 0, remaining = 0;
   map<EndResult, int> reasons;
   auto hasV5 = [](int id) {
@@ -210,7 +241,7 @@ void fitV5Ends() {
     vector<int> ids;
     int end = first;
     while (end < int(layouts.size()) && ids.size() < batch) {
-      if (hasV5(end))
+      if (hasV5(end) && (!only || binary_search(only->begin(), only->end(), end)))
         ids.push_back(end);
       ++end;
     }
@@ -246,7 +277,8 @@ void fitV5Ends() {
       bool cached = sampled < size && ids[sampled] == id;
       // An earlier blocked-landing repair can introduce the first V5 on a
       // later net. Visit it in net order even if the snapshot had none.
-      if (!cached && (snapshot == changes.generation || !hasV5(id)))
+      if (!cached && (snapshot == changes.generation || !hasV5(id) ||
+                      (only && !binary_search(only->begin(), only->end(), id))))
         continue;
       const auto &tree = layouts[id];
       auto &privateCuts = NETS[id].leadCuts;
@@ -283,7 +315,7 @@ void fitV5Ends() {
           if (v.k == m6)
             v.form = n.vias.at(j++).form;
         n.vias.resize(tree.cuts.size());
-        Tree complete{move(n.segs), move(n.vias), tree.pins};
+        Tree complete{move(n.segs), move(n.vias), tree.pins, tree.jogs};
         publish({{id, move(complete)}});
       }
     }
@@ -293,5 +325,6 @@ void fitV5Ends() {
     cerr << "[V5 obstacle] " << endNames[static_cast<int>(reason)] << " " << count << "\n";
   if (fitted || remaining)
     cerr << "[V5] flush M6 landings " << fitted << " remaining default " << remaining << "\n";
+  return remaining;
 }
 } // namespace brx

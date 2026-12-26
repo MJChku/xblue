@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "technology.hpp"
 #include "brx/physical.hpp"
 #include "brx/polygon_fit.hpp"
 #include <cassert>
 
 using namespace brx;
 int main() {
+  loadTechnology();
   DIEX = DIEY = 1600 * KS;
   for (int l = 0; l < NL; ++l) {
     TIX[l].assign(DIEX + 1, -1);
-    LI[l].tp = asap7::pitchNm[l] * KS;
+    LI[l].tp = rule::pitch[l] * KS;
     for (int tr = 12 * KS; tr < DIEX; tr += LI[l].tp) {
       TIX[l][tr] = TRK[l].size();
       TRK[l].push_back(tr);

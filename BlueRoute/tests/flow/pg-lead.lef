@@ -1,0 +1,16 @@
+VERSION 5.8 ;
+MACRO pg_lead_macro
+  CLASS BLOCK ;
+  ORIGIN 0 0 ;
+  SIZE 1.000 BY 1.000 ;
+  SYMMETRY X Y R90 ;
+  PIN out
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER M4 ;
+      RECT 0.976 0.440 1.000 0.464 ;
+    END
+  END out
+END pg_lead_macro
+END LIBRARY

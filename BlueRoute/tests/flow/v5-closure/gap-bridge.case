@@ -1,0 +1,6 @@
+# retired/bridge.case with one more same-net M6 pin on the blocked V5's row, 54 nm past the end
+# fitV5Ends leaves there (from review). A refit that moves that end to 34 nm from
+# the pin is an M6.S.2 violation (40 nm) that the before/after witness checks do not see.
+I retired/bridge.case
+P 5 105607 118848 105677 118880 0
+O 4 950912 844856 845416 1 1

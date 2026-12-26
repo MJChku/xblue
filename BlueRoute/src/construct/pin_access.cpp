@@ -18,48 +18,75 @@ struct Escape {
   Cand pin;
   int column = -1;
   array<Seg, 2> runs;
+  bool spare = false;
 };
-bool fitAccess(int id, Cand pin, int radius, Escape &escape, const AccessBox *box, bool &outside) {
-  if (pin.via != 2 && CUT[0].check(pin.x, pin.y, id) < 0)
+// The last resort of an exchange: pads sticking out of the pins (Term::
+// spareAccess). Those in use keep the pin spacing between nets.
+bool useSpares = false;
+map<Endpoint, Cand> spareHeld;
+bool spareClear(Endpoint e, Cand c) {
+  if (!brx::pinViewSafe(e.first, e.second, c))
     return false;
+  long long s = PIN.spacing * KS;
+  for (auto &[other, o] : spareHeld) {
+    long long across = 1LL * (pinPadAcross(o.alt) + pinPadAcross(c.alt)) * KS,
+              along = 1LL * (pinPadAlong(o.alt) + pinPadAlong(c.alt)) * KS;
+    long long gy = max(0LL, abs(o.x - c.x) - along), gx = max(0LL, abs(o.y - c.y) - across);
+    if (other.first != e.first && gx * gx + gy * gy < s * s)
+      return false;
+  }
+  return true;
+}
+// The escape from a pin cut to one layer-1 track. With a box, a fit that
+// reads beyond it sets `outside`. `proposal` holds only the net's tree,
+// reused across the tracks of one pin.
+bool fitEscape(int id, Cand pin, int tr, Escape &escape, const AccessBox *box, bool &outside, brx::Patch &proposal) {
+  if (CUT[1].check(pin.x, tr, id) < 0)
+    return false;
+  static const brx::Patch empty;
+  auto &tree = proposal[id];
+  brx::View view{empty, proposal, true};
+  tree.cuts = {{1, pin.x, tr}};
+  if (!pin.via)
+    tree.cuts.push_back({0, pin.x, pin.y});
+  tree.runs = {{0, pin.x, min(pin.y, tr), max(pin.y, tr)}, {1, tr, pin.x, pin.x}};
+  for (auto &s : tree.runs) {
+    pair<int, int> span{s.a - LI[s.L].pad, s.b + LI[s.L].pad};
+    pair<int, int> limits;
+    if (box)
+      limits = LI[s.L].vert ? pair{box->y0, box->y1} : pair{box->x0, box->x1};
+    bool ok = brx::fitPolygon(id, s, view, true, box ? &span : nullptr, box ? &limits : nullptr);
+    if (box && (span.first < limits.first || span.second > limits.second)) {
+      outside = true;
+      return false;
+    }
+    if (!ok || !OCC[s.L].isFree(s.t, s.a - LI[s.L].pad, s.b + LI[s.L].pad, id))
+      return false;
+  }
+  if (!brx::addedWindowErrors(id, tree, view).empty())
+    return false;
+  escape = {pin, tr, {tree.runs[0], tree.runs[1]}};
+  return true;
+}
+// Layer-1 tracks within `radius` pitches of the pin cut, nearest first.
+vector<int> escapeTracks(Cand pin, int radius) {
   vector<int> tracks;
   int pitch = LI[1].tp;
   for (int v = trackCeil(1, pin.y - radius * pitch); onTrack(1, v) && v <= pin.y + radius * pitch;
        v = trackStep(1, v, 1))
     tracks.push_back(v);
   stable_sort(tracks.begin(), tracks.end(), [&](int a, int b) { return abs(a - pin.y) < abs(b - pin.y); });
-  static const brx::Patch empty;
+  return tracks;
+}
+bool fitAccess(int id, Cand pin, int radius, Escape &escape, const AccessBox *box, bool &outside) {
+  if (pin.via != 2 && CUT[0].check(pin.x, pin.y, id) < 0)
+    return false;
   brx::Patch proposal;
-  auto &tree = proposal[id];
-  brx::View view{empty, proposal, true};
-  for (int tr : tracks) {
-    if (CUT[1].check(pin.x, tr, id) < 0)
-      continue;
-    tree.cuts = {{1, pin.x, tr}};
-    if (!pin.via)
-      tree.cuts.push_back({0, pin.x, pin.y});
-    tree.runs = {{0, pin.x, min(pin.y, tr), max(pin.y, tr)}, {1, tr, pin.x, pin.x}};
-    bool ok = true;
-    for (auto &s : tree.runs) {
-      pair<int, int> span{s.a - LI[s.L].pad, s.b + LI[s.L].pad};
-      pair<int, int> limits;
-      if (box)
-        limits = LI[s.L].vert ? pair{box->y0, box->y1} : pair{box->x0, box->x1};
-      ok = brx::fitPolygon(id, s, view, true, box ? &span : nullptr, box ? &limits : nullptr);
-      if (box && (span.first < limits.first || span.second > limits.second)) {
-        outside = true;
-        return false;
-      }
-      if (!ok || !OCC[s.L].isFree(s.t, s.a - LI[s.L].pad, s.b + LI[s.L].pad, id)) {
-        ok = false;
-        break;
-      }
-    }
-    if (ok && brx::addedWindowErrors(id, tree, view).empty()) {
-      escape = {pin, tr, {tree.runs[0], tree.runs[1]}};
+  for (int tr : escapeTracks(pin, radius))
+    if (fitEscape(id, pin, tr, escape, box, outside, proposal))
       return true;
-    }
-  }
+    else if (outside)
+      return false;
   return false;
 }
 Escape proposeAccess(Endpoint e, const AccessBox *box = nullptr) {
@@ -69,7 +96,19 @@ Escape proposeAccess(Endpoint e, const AccessBox *box = nullptr) {
     for (auto a : NETS[e.first].terms[e.second].refineAccess)
       if (fitAccess(e.first, a, radius, choice, box, outside) || outside)
         return choice;
+  if (useSpares)
+    for (int radius : {2, 4, 8})
+      for (auto a : spareAccess(e.first, e.second))
+        if (spareClear(e, a) && fitAccess(e.first, a, radius, choice, box, outside)) {
+          choice.spare = true;
+          return choice;
+        } else if (outside)
+          return choice;
   return choice;
+}
+void holdSpare(Endpoint e, Cand pin) {
+  spareHeld[e] = pin;
+  NETS[e.first].terms[e.second].refineAccess.push_back(pin);
 }
 void installAccess(Endpoint e, const Escape &choice) {
   auto [id, u] = e;
@@ -86,6 +125,8 @@ void installAccess(Endpoint e, const Escape &choice) {
   if (!pin.via)
     CUT[0].add(pin.x, pin.y, id, true);
   OCC[0].add(pin.x, pin.y - LI[0].pad, pin.y + LI[0].pad, id);
+  if (choice.spare)
+    holdSpare(e, pin);
 }
 bool selectAccess(Endpoint e) {
   auto choice = proposeAccess(e);
@@ -106,14 +147,22 @@ void releaseAccess(Endpoint e) {
     CUT[0].del(a.x, a.y, e.first, true);
   OCC[0].del(a.x, a.y - LI[0].pad, a.y + LI[0].pad, id);
   t.resv.clear();
+  if (auto it = spareHeld.find(e); it != spareHeld.end()) {
+    auto &r = t.refineAccess;
+    auto at = find_if(r.rbegin(), r.rend(), [&](Cand c) { return brx::same(c, it->second); });
+    r.erase(next(at).base());
+    spareHeld.erase(it);
+  }
 }
 struct SavedAccess {
   Endpoint e;
   int column;
   Cand pin;
   vector<array<int, 4>> claims;
+  bool spare;
   explicit SavedAccess(Endpoint endpoint) : e(endpoint) {
     auto &t = NETS[e.first].terms[e.second];
+    spare = spareHeld.count(e);
     pin = t.acc.front();
     column = t.escapeColumn;
     claims = t.resv;
@@ -130,10 +179,15 @@ struct SavedAccess {
     for (auto q : claims)
       OCC[q[0]].add(q[1], q[2], q[3], e.first);
     OCC[0].add(pin.x, pin.y - LI[0].pad, pin.y + LI[0].pad, e.first);
+    if (spare)
+      holdSpare(e, pin);
   }
 };
 // Exchange provisional escapes only. Failed trials restore every original interval.
-bool exchangeAccess(Endpoint e, const vector<Endpoint> &assigned) {
+bool exchangeOnce(Endpoint e, const vector<Endpoint> &assigned) {
+  // A spare may fit beside the neighbours as they are.
+  if (useSpares && selectAccess(e))
+    return true;
   const auto &want = NETS[e.first].terms[e.second];
   vector<Endpoint> neighbors;
   for (auto other : assigned) {
@@ -171,7 +225,117 @@ bool exchangeAccess(Endpoint e, const vector<Endpoint> &assigned) {
     for (size_t j = i + 1; j < neighbors.size(); ++j)
       if (tryGroup({neighbors[i], neighbors[j]}))
         return true;
-  return !neighbors.empty() && tryGroup(neighbors);
+  if (!neighbors.empty() && tryGroup(neighbors))
+    return true;
+  // Every escape of this pin against each neighbour's re-chosen one.
+  for (auto a : neighbors) {
+    SavedAccess saved(a);
+    for (auto pin : want.refineAccess) {
+      if (pin.via != 2 && CUT[0].check(pin.x, pin.y, e.first) < 0)
+        continue;
+      brx::Patch proposal;
+      for (int tr : escapeTracks(pin, 8)) {
+        Escape escape;
+        bool outside = false;
+        if (!fitEscape(e.first, pin, tr, escape, nullptr, outside, proposal))
+          continue;
+        installAccess(e, escape);
+        if (selectAccess(a))
+          return true;
+        releaseAccess(e);
+      }
+    }
+    saved.restore();
+  }
+  return false;
+}
+// The last resort: the terminal and every assigned neighbour re-choose
+// jointly (depth-first, the member with the fewest fitting escapes next,
+// shortest stubs first), spares included.
+bool jointAccess(Endpoint e, const vector<Endpoint> &assigned) {
+  const auto &want = NETS[e.first].terms[e.second];
+  auto near = [&](const Term &t) {
+    auto pin = t.acc.front();
+    for (const auto *list : {&want.refineAccess, &spareAccess(e.first, e.second)})
+      for (auto a : *list)
+        if (abs(a.x - pin.x) <= 2 * LI[0].tp && abs(a.y - pin.y) <= 8 * LI[1].tp)
+          return true;
+    return false;
+  };
+  vector<Endpoint> group{e};
+  for (auto other : assigned)
+    if (near(NETS[other.first].terms[other.second]))
+      group.push_back(other);
+  vector<SavedAccess> saved;
+  for (size_t g = 1; g < group.size(); ++g)
+    saved.emplace_back(group[g]);
+  vector<char> placed(group.size(), 0);
+  long budget = 200000;
+  auto options = [&](Endpoint m) {
+    vector<pair<long long, Escape>> fit;
+    const auto &t = NETS[m.first].terms[m.second];
+    for (bool spare : {false, true})
+      for (auto pin : spare ? spareAccess(m.first, m.second) : t.refineAccess) {
+        if (pin.via != 2 && CUT[0].check(pin.x, pin.y, m.first) < 0)
+          continue;
+        if (spare && !spareClear(m, pin))
+          continue;
+        for (int tr : escapeTracks(pin, 8)) {
+          --budget;
+          Escape escape;
+          bool outside = false;
+          brx::Patch proposal;
+          if (!fitEscape(m.first, pin, tr, escape, nullptr, outside, proposal))
+            continue;
+          escape.spare = spare;
+          fit.push_back({2LL * abs(tr - pin.y) + spare, escape});
+        }
+      }
+    stable_sort(fit.begin(), fit.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    return fit;
+  };
+  function<bool()> search = [&]() {
+    int best = -1;
+    vector<pair<long long, Escape>> bestFit;
+    for (size_t g = 0; g < group.size(); ++g) {
+      if (placed[g])
+        continue;
+      auto fit = options(group[g]);
+      if (fit.empty() || budget <= 0)
+        return false;
+      if (best < 0 || fit.size() < bestFit.size())
+        best = int(g), bestFit = move(fit);
+    }
+    if (best < 0)
+      return true;
+    for (auto &[cost, escape] : bestFit) {
+      installAccess(group[best], escape);
+      placed[best] = 1;
+      if (search())
+        return true;
+      placed[best] = 0;
+      releaseAccess(group[best]);
+      if (budget <= 0)
+        return false;
+    }
+    return false;
+  };
+  r2margin = false;
+  bool found = search();
+  r2margin = true;
+  if (found)
+    return true;
+  for (auto &old : saved)
+    old.restore();
+  return false;
+}
+bool exchangeAccess(Endpoint e, const vector<Endpoint> &assigned) {
+  if (exchangeOnce(e, assigned))
+    return true;
+  useSpares = true;
+  bool done = exchangeOnce(e, assigned);
+  useSpares = false;
+  return done || jointAccess(e, assigned);
 }
 } // namespace
 void assignAccess() {

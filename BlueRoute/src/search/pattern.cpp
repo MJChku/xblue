@@ -3,6 +3,7 @@
 
 void Router::makeReq(Net &N, int netId, const Term &T, const Tgt &g, int W, int M, Req &r) {
   r.net = netId;
+  W = DU(W); // M stays in calibration units: setWindow scales it
   int c = g.cand;
   if (T.ioL >= 0) {
     r.L0 = T.ioL;
@@ -53,17 +54,18 @@ void Router::makeReq(Net &N, int netId, const Term &T, const Tgt &g, int W, int 
     r.gH = guideRow(netId, r.sx, r.sy, r.ex, r.ey);
     r.gV = guideCol(netId, r.sx, r.sy, r.ex, r.ey);
     if (r.gH != INT_MIN) {
-      r.wy0 = max(min(r.wy0, r.gH - 2000), max(0, cy0));
-      r.wy1 = min(max(r.wy1, r.gH + 2000), min(DIEY, cy1));
+      r.wy0 = max(min(r.wy0, r.gH - DU(2000)), max(0, cy0));
+      r.wy1 = min(max(r.wy1, r.gH + DU(2000)), min(DIEY, cy1));
     }
     if (r.gV != INT_MIN) {
-      r.wx0 = max(min(r.wx0, r.gV - 2000), max(0, cx0));
-      r.wx1 = min(max(r.wx1, r.gV + 2000), min(DIEX, cx1));
+      r.wx0 = max(min(r.wx0, r.gV - DU(2000)), max(0, cx0));
+      r.wx1 = min(max(r.wx1, r.gV + DU(2000)), min(DIEX, cx1));
     }
   }
 }
 
 void Router::setWindow(Req &r, int M) {
+  M = DU(M);
   r.wx0 = max(400, min(r.sx, r.ex) - M);
   r.wx1 = min(DIEX - 400, max(r.sx, r.ex) + M);
   r.wy0 = max(400, min(r.sy, r.ey) - M);
@@ -81,6 +83,18 @@ void Router::setWindow(Req &r, int M) {
   r.wy0 = max(r.wy0, cy0);
   r.wx1 = min(r.wx1, cx1);
   r.wy1 = min(r.wy1, cy1);
+}
+
+// Commit the found path unless its jogs, with the net's earlier jogs, would
+// be wide metal or leave a narrow slot where they lie (jogWiresClear): undo
+// it, and the caller tries its next candidate.
+bool Router::commitJogged(Net &N, int netId, const Req &r, const vector<int> &plan) {
+  size_t ns = N.segs.size(), nv = N.vias.size(), nj = N.wjogs.size();
+  commitPath(N, netId, r, plan, S.t);
+  if (N.wjogs.size() == nj || jogWiresClear(N.wjogs, nj))
+    return true;
+  undoTo(N, netId, ns, nv);
+  return false;
 }
 
 bool Router::tryPlans(Net &N, int netId, Req &r, int maxPlans, long long bud, int maxK) {
@@ -101,10 +115,8 @@ bool Router::tryPlans(Net &N, int netId, Req &r, int maxPlans, long long bud, in
       return false;
     bool ok1 = S.run(r, plan, bud, query);
     spent += S.nodes;
-    if (ok1) {
-      commitPath(N, netId, r, plan, S.t);
+    if (ok1 && commitJogged(N, netId, r, plan))
       return true;
-    }
     if (r.kind == 0) {
       Req rr = r;
       rr.L0 = r.Lt;
@@ -120,10 +132,8 @@ bool Router::tryPlans(Net &N, int netId, Req &r, int maxPlans, long long bud, in
       vector<int> rp(plan.rbegin(), plan.rend());
       bool ok2 = S.run(rr, rp, bud, query);
       spent += S.nodes;
-      if (ok2) {
-        commitPath(N, netId, rr, rp, S.t);
+      if (ok2 && commitJogged(N, netId, rr, rp))
         return true;
-      }
     }
   }
   return false;
@@ -150,13 +160,13 @@ bool Router::twoHop(Net &N, int netId, const Term &T, const Tgt &g) {
       if (!onTrack(Lw, tt))
         continue;
       for (int da : {0, -HOPDA, HOPDA, -2 * HOPDA, 2 * HOPDA}) {
-        int a = along + da;
+        int a = along + DU(da);
         int rlo, rhi;
         if (!OCC[Lw].reach(tt, a, LI[Lw].pad, netId, 0, v ? DIEY : DIEX, rlo, rhi))
           continue;
         long long want = llabs(targA - a);
         long long got = targA >= a ? min<long long>(rhi - a, want) : min<long long>(a - rlo, want);
-        long long sc = (want - got) * 2 + llabs(tt - perp) + llabs(da) + (4 - Lw) * 500;
+        long long sc = (want - got) * 2 + llabs(tt - perp) + llabs(da) + (4 - Lw) * DU(500);
         wps.push_back({sc, Lw, tt, a});
       }
     }
@@ -175,7 +185,7 @@ bool Router::twoHop(Net &N, int netId, const Term &T, const Tgt &g) {
     r1.ex = LI[w.L].vert ? w.t : w.a;
     r1.ey = LI[w.L].vert ? w.a : w.t;
     r1.sa = r1.sb = 0;
-    r1.W = 2000;
+    r1.W = DU(2000);
     setWindow(r1, 3000);
     spent = 0;
     spendCap = patBudget;
@@ -189,13 +199,13 @@ bool Router::twoHop(Net &N, int netId, const Term &T, const Tgt &g) {
     r2.a0 = w.a;
     r2.sx = r1.ex;
     r2.sy = r1.ey;
-    r2.W = 6000;
+    r2.W = DU(6000);
     setWindow(r2, 20000);
     spent = 0;
     spendCap = patBudget;
     if (tryPlans(N, netId, r2, 10, budget2, 8) || probe(N, netId, r2))
       return true;
-    if (lastBestRem < 4000 && r.kind == 0 && r.Lt == 0 && openEscape(netId, r.tt, r.at)) {
+    if (lastBestRem < DU(4000) && r.kind == 0 && r.Lt == 0 && openEscape(netId, r.tt, r.at)) {
 
       spent = 0;
       spendCap = patBudget;

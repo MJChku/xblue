@@ -6,7 +6,7 @@ namespace brx::io {
 // A private macro via can survive even when the signal tree joins its
 // lower conductor directly. Its upper plate must have area on its own.
 optional<Seg> fitMacroLanding(int id, int l, int track, int along) {
-  int pad = LI[l].pad, length = asap7::minLengthNm[l] * KS;
+  int pad = LI[l].pad, length = rule::minLength[l] * KS;
   int low, high, limit = LI[l].vert ? DIEY : DIEX;
   if (!OCC[l].reach(track, along, pad, id, pad, limit - pad, low, high))
     return {};

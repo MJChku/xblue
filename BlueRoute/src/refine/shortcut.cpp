@@ -14,13 +14,17 @@ class ContactGraph {
   const Tree &tree;
   int id;
   vector<Contact> sites;
-  vector<map<int, int>> byRun;
+  vector<vector<std::pair<int, int>>> byRun; // (position, site) per run, sorted
   vector<Edge> edges;
   int site(int run, int a) {
-    auto [it, fresh] = byRun[run].try_emplace(a, sites.size());
-    if (fresh)
-      sites.push_back({run, a});
-    return it->second;
+    auto &line = byRun[run];
+    auto it = lower_bound(line.begin(), line.end(), a, [](const std::pair<int, int> &p, int x) { return p.first < x; });
+    if (it != line.end() && it->first == a)
+      return it->second;
+    int n = int(sites.size());
+    line.insert(it, {a, n});
+    sites.push_back({run, a});
+    return n;
   }
   int locate(int l, int tr, int a) {
     for (int i = 0; i < int(tree.runs.size()); ++i) {
@@ -44,7 +48,7 @@ class ContactGraph {
         int l = v.k - 1, dn = locate(l, cross(l, v), along(l, v));
         if (dn < 0)
           return false;
-        edges.push_back({up, dn, 80 * KS, v.k});
+        edges.push_back({up, dn, rule::viaWeight[v.k] * rule::viaCost * KS, v.k});
       }
     }
     for (const auto &p : NETS[id].terms)
@@ -66,7 +70,7 @@ class ContactGraph {
             continue;
           auto v = crossing(max(a.L, b.L), a.L, a.t, b.t);
           if (CUT[v.k].check(v.x, v.y, id) == 0)
-            edges.push_back({site(i, b.t), site(j, a.t), 80 * KS, v.k});
+            edges.push_back({site(i, b.t), site(j, a.t), rule::viaWeight[v.k] * rule::viaCost * KS, v.k});
         } else if (a.L == b.L && a.t == b.t) {
           if (b.a > a.a)
             continue; // canonical runs sorted by position
@@ -79,14 +83,14 @@ class ContactGraph {
           for (int l : {a.L - 1, a.L + 1})
             if (l >= 0 && l < NL) {
               for (int tr : {trackCeil(l, lo), trackFloor(l, hi), trackFloor(l, (lo + hi) / 2)}) {
-                if (tr < lo || tr > hi ||
+                if (tr < lo || tr > hi || !onTrack(l, tr) ||
                     !OCC[l].isFree(tr, min(a.t, b.t) - LI[l].pad, max(a.t, b.t) + LI[l].pad, id))
                   continue;
                 int cut = max(a.L, l);
                 auto u = crossing(cut, a.L, a.t, tr), v = crossing(cut, b.L, b.t, tr);
                 if (CUT[cut].check(u.x, u.y, id) < 0 || CUT[cut].check(v.x, v.y, id) < 0)
                   continue;
-                edges.push_back({site(i, tr), site(j, tr), abs(a.t - b.t) + 160 * KS, -2 - l});
+                edges.push_back({site(i, tr), site(j, tr), abs(a.t - b.t) + 2 * rule::viaCost * KS, -2 - l});
               }
             }
         }
@@ -100,11 +104,8 @@ public:
       return {};
     shortcuts(radius);
     for (auto &line : byRun) {
-      for (auto it = line.begin(); it != line.end(); ++it)
-        if (it != line.begin()) {
-          auto p = prev(it);
-          edges.push_back({p->second, it->second, it->first - p->first, -1});
-        }
+      for (size_t q = 1; q < line.size(); ++q)
+        edges.push_back({line[q - 1].second, line[q].second, line[q].first - line[q - 1].first, -1});
     }
     stable_sort(edges.begin(), edges.end(), [](auto x, auto y) { return x.weight < y.weight; });
     vector<int> parent(sites.size()), degree(sites.size());
@@ -114,7 +115,6 @@ public:
         x = parent[x] = parent[parent[x]];
       return x;
     };
-    vector<vector<int>> adj(sites.size());
     vector<bool> kept(edges.size());
     for (int i = 0; i < int(edges.size()); ++i) {
       auto e = edges[i];
@@ -123,10 +123,19 @@ public:
         continue;
       parent[a] = b;
       kept[i] = true;
-      adj[e.a].push_back(i);
       ++degree[e.a];
-      adj[e.b].push_back(i);
       ++degree[e.b];
+    }
+    // Kept edges of each site in edge order, flat.
+    vector<int> start(sites.size() + 1), adj;
+    for (size_t i = 0; i < sites.size(); ++i)
+      start[i + 1] = start[i] + degree[i];
+    adj.resize(start.back());
+    {
+      vector<int> fill(start.begin(), start.end() - 1);
+      for (int i = 0; i < int(edges.size()); ++i)
+        if (kept[i])
+          adj[fill[edges[i].a]++] = i, adj[fill[edges[i].b]++] = i;
     }
     vector<int> leaves;
     for (int i = 0; i < int(sites.size()); ++i)
@@ -135,8 +144,8 @@ public:
     while (!leaves.empty()) {
       int u = leaves.back();
       leaves.pop_back();
-      for (int j : adj[u])
-        if (kept[j]) {
+      for (int q = start[u]; q < start[u + 1]; ++q)
+        if (int j = adj[q]; kept[j]) {
           kept[j] = false;
           auto e = edges[j];
           int v = e.a == u ? e.b : e.a;

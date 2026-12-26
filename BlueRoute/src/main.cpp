@@ -3,7 +3,10 @@
 #include <fstream>
 #include "brx/pipeline.hpp"
 #include "brx/io/board_input.hpp"
+#include "brx/io/reader.hpp"
 #include "brx/physical.hpp"
+#include "brx/embedding.hpp"
+#include "brx/refinement.hpp"
 namespace {
 constexpr const char *usage =
     "brx (--lef FILE.lef ... | --lef-dir DIR) --def PLACED.def --out ROUTED.def [--threads N] [--seed S]\n"
@@ -12,7 +15,9 @@ constexpr const char *usage =
     "  --def FILE      placed input DEF\n"
     "  --out FILE      routed output DEF\n"
     "  --threads N     worker threads, 1-128 (default 16); the output does not depend on N\n"
-    "  --seed S        refinement seed (default 701)";
+    "  --seed S        refinement seed (default 701)\n"
+    "  --layers B:T    routing layers B through T of the technology LEF (default: from the layer above the\n"
+    "                  cell pin layer up to the last layer whose rules brx models)";
 unsigned number(const string &input) {
   unsigned value;
   auto [end, error] = from_chars(input.data(), input.data() + input.size(), value);
@@ -77,6 +82,25 @@ vector<string> lefDirectory(const string &dir, const set<string> &used) {
   tech.insert(tech.end(), cells.begin(), cells.end());
   return tech;
 }
+// Look up instance and pin names only when routing encounters an open.
+// Document offsets refer to the original, unmodified signal statements.
+void reportPinCuts(const brx::io::Document &doc, const MissingPinCuts &error) {
+  for (auto &[id, contacts] : error.contacts) {
+    brx::io::Reader r(doc.text, "NETS", id ? doc.ends.at(id - 1) + 1 : doc.firstNet);
+    r.expect("-");
+    string net = r.take();
+    map<int, int> byConnection;
+    for (const auto &[terminal, detail] : contacts)
+      byConnection.emplace(NETS[id].terms.at(terminal).defConnection, terminal);
+    for (int u = 0; r.accept("("); ++u) {
+      string instance = r.take(), pin = r.take();
+      r.expect(")");
+      if (auto it = byConnection.find(u); it != byConnection.end())
+        cerr << "[missing-pin-cut] " << net << " terminal " << it->second << " ( " << instance << " " << pin << " )"
+             << contacts.at(it->second) << "\n";
+    }
+  }
+}
 } // namespace
 // Defined only when GCC profiling (--coverage, -fprofile-arcs or
 // -fprofile-generate) links its runtime, which writes counters at exit.
@@ -87,7 +111,7 @@ int main(int argc, char **argv) try {
     return 0;
   }
   vector<string> lefs, lefDirs;
-  string def, out;
+  string def, out, layers;
   unsigned threads = 16, seed = 701;
   set<string> seen;
   for (int i = 1; i < argc; ++i) {
@@ -109,6 +133,8 @@ int main(int argc, char **argv) try {
       threads = number(value);
     else if (flag == "--seed")
       seed = number(value);
+    else if (flag == "--layers")
+      layers = value;
     else
       throw invalid_argument("unknown option " + flag);
   }
@@ -128,29 +154,49 @@ int main(int argc, char **argv) try {
   omp_set_dynamic(0);
   omp_set_num_threads(threads);
   double start = now();
-  auto doc = brx::io::load(lefs, def);
+  auto doc = brx::io::load(lefs, def, layers);
   cerr << "[input] " << fixed << setprecision(3) << now() - start << " s, " << NETS.size() << " nets\n";
-  double mark = now();
+  double mark = now(), cpuMark = cpuNow();
   auto lap = [&](const char *phase) {
-    double end = now();
+    double end = now(), cpuEnd = cpuNow();
     cerr << "[phase] " << phase << " " << fixed << setprecision(3) << end - mark << " s\n";
-    mark = end;
+    cerr << "[cpu] " << phase << " " << fixed << setprecision(3) << cpuEnd - cpuMark << " s\n";
+    cerr << "[work] after " << phase << ": search " << workTallies.sum(tallySearch) << "\n";
+    mark = end, cpuMark = cpuEnd;
   };
+  // Wrong-way jogs are a refine move by default; in construction they
+  // crowd the layer-0 tracks completion still needs (BRX_JOGCONSTRUCT
+  // turns them on there).
+  const bool jogs = !getenv("BRX_NOJOG");
+  jogEnable = jogs && getenv("BRX_JOGCONSTRUCT");
+  scaleLayerChoice(LI[1].tp);
   assignAccess();
+  brx::io::reserveLeadExits();
+  indexAccess();
   lap("assignAccess");
-  construct(threads);
+  try {
+    construct(threads);
+  } catch (const MissingPinCuts &error) {
+    reportPinCuts(doc, error);
+    throw;
+  }
   lap("construct");
+  if (anyNdr)
+    brx::ndrAudit("construct");
   brx::io::attachMacroLandings();
   lap("attachMacroLandings");
   fixMinArea();
   lap("minarea");
   fixR2();
   lap("r2fix");
+  if (anyNdr)
+    brx::ndrAudit("r2fix");
   auditLayout();
   lap("physicalAudit");
+  jogEnable = jogs;
   refine(seed);
   lap("refine");
-  auditLayout();
+  auditLayout(true);
   lap("physicalAudit");
   writeDef(doc, out);
   if (__gcov_init)

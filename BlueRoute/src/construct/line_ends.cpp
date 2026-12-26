@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "brx/polygon_fit.hpp"
 #include "brx/constructor.hpp"
 
 // R3 at commit (RULES.md): every merged same-net polygon on a track must be at least Lmin long.
@@ -8,7 +9,7 @@ void fixMinArea() {
   long long nShort = 0, nFix = 0, nFixNoR2 = 0;
   bool save = r2on;
   struct Short {
-    int layer, track, lo, hi, net;
+    int layer, track, lo, hi, net, required;
   };
   constexpr int chunk = 512;
   vector<vector<Short>> shorts((NETS.size() + chunk - 1) / chunk);
@@ -32,16 +33,29 @@ void fixMinArea() {
         while (j < spans.size() && spans[j].L == s.L && spans[j].t == s.t &&
                spans[j].a - pad < hi + LI[s.L].S)
           hi = max(hi, spans[j++].b + pad);
-        if (hi - lo < asap7::minLengthNm[s.L] * KS && onTrack(s.L, s.t))
-          shorts[part].push_back({s.L, s.t, lo, hi, int(i)});
+        if (!onTrack(s.L, s.t))
+          continue;
+        int required = brx::requiredLength(s.L, s.t, lo, hi, n.vias);
+        if (hi - lo >= required)
+          continue;
+        if (!n.wjogs.empty()) {
+          // A polygon that jogs join to runs on other tracks counts all of them.
+          long long jogged = -1;
+          for (const Seg &sg : n.segs)
+            if (jogged < 0 && sg.L == s.L && sg.t == s.t && sg.a - pad >= lo && sg.b + pad <= hi)
+              jogged = joggedLength(n.segs, n.wjogs, sg);
+          if (jogged >= 0 && jogged >= brx::requiredLength(s.L, s.t, 0, 0, {}))
+            continue;
+        }
+        shorts[part].push_back({s.L, s.t, lo, hi, int(i), required});
       }
     }
   }
   // Only short polygons need the live board. Replay them in net, track
   // and along-track order so each extension sees the same earlier edits.
   for (const auto &part : shorts)
-    for (auto [L, t, lo, hi, i] : part) {
-      int Lm = asap7::minLengthNm[L] * KS, P = LI[L].pad;
+    for (auto [L, t, lo, hi, i, required] : part) {
+      int Lm = required, P = LI[L].pad;
       nShort++;
       int need = Lm - (hi - lo);
       int opts[3][2] = {{lo, lo + Lm}, {hi - Lm, hi}, {lo - need / 2, hi + need - need / 2}};
@@ -103,8 +117,8 @@ void fixR2() {
   r2on = true;
   // Bucket the layout once. Spacing and occupancy depend only on the
   // current layer, so each layer can process its two rounds independently.
-  array<TrackPolys, NL> layers;
-  array<vector<pair<int, Seg>>, NL> edits;
+  array<TrackPolys, NLMAX> layers;
+  array<vector<pair<int, Seg>>, NLMAX> edits;
   for (int l = 0; l <= MAXL; ++l)
     layers[l].resize(TRK[l].size());
   // Scatter contiguously by net first, then concatenate each track stripe
@@ -114,7 +128,7 @@ void fixR2() {
     int track;
     Poly poly;
   };
-  using Shard = array<vector<Span>, NL * stripes>;
+  using Shard = array<vector<Span>, NLMAX * stripes>;
   int shards = min<int>(omp_get_max_threads(), max<size_t>(1, NETS.size() / 2048));
   vector<Shard> spans(shards);
 #pragma omp parallel for schedule(static) if (shards > 1)
@@ -152,7 +166,7 @@ void fixR2() {
   for (int L = 0; L <= MAXL; L++) {
     auto &P = layers[L];
     vector<char> dirty(P.size(), false);
-    int C = L < 2 ? R2C : 2 * R2C, Pd = LI[L].pad;
+    int C = r2C(L), Pd = LI[L].pad;
     for (int round = 0; round < 2; round++) {
       for (int ti = 0; ti < int(P.size()); ++ti)
         if (dirty[ti])
@@ -176,7 +190,7 @@ void fixR2() {
                 nViol++;
               bool done = false;
               // M4/M5 adjacent tracks need 44 nm of parallel overlap.
-              int overlap = max(KS, asap7::minimumOverlap(L));
+              int overlap = max(KS, rule::minimumOverlap(L));
               if (a.net >= 0 && OCC[L].isFree(tA, a.lo, b.lo + overlap, a.net)) {
                 OCC[L].add(tA, a.hi - 2 * Pd, b.lo + overlap, a.net);
                 edits[L].emplace_back(a.net, Seg{L, tA, a.hi - Pd, b.lo + overlap - Pd});

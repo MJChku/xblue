@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "../technology.hpp"
 // Isolated reproducer for a provisional via beside an existing cut. Real
 // cuts, duplicate tentative claims and rollback must be distinguishable.
 #include "brx/occupancy.hpp"
 #include <cassert>
 int main() {
+  loadTechnology();
   // Independent writers may allocate adjacent buckets in the same sparse page.
   BucketGrid<int> sparse;
   constexpr size_t limit = (1u << 22) + 65;
@@ -22,7 +24,7 @@ int main() {
   DIEX = DIEY = 1000 * KS;
   for (int l = 0; l < 3; ++l) {
     TIX[l].assign(DIEX + 1, -1);
-    for (int t = 360; t < DIEX; t += asap7::pitchNm[l] * KS) {
+    for (int t = 360; t < DIEX; t += rule::pitch[l] * KS) {
       TIX[l][t] = TRK[l].size();
       TRK[l].push_back(t);
     }
@@ -64,11 +66,11 @@ int main() {
     buckets.clearCuts();
     check();
   }
-  assert(asap7::fixedSideSpacingNm(1, 34) == 18);
-  assert(asap7::fixedSideSpacingNm(2, 24) == 24);
-  assert(asap7::fixedSideSpacingNm(2, 120) == 72);
-  assert(asap7::shortOverlap(2, 0, 100 * KS, 57 * KS, 200 * KS));
-  assert(!asap7::shortOverlap(2, 0, 100 * KS, 56 * KS, 200 * KS));
-  assert(asap7::cutConflict(0, 36 * KS, 36 * KS));
-  assert(!asap7::cutConflict(0, 39 * KS, 36 * KS));
+  assert(rule::fixedSideSpacing(1, 34) == 18);
+  assert(rule::fixedSideSpacing(2, 24) == 24);
+  assert(rule::fixedSideSpacing(2, 120) == 72);
+  assert(rule::shortOverlap(2, 0, 100 * KS, 57 * KS, 200 * KS));
+  assert(!rule::shortOverlap(2, 0, 100 * KS, 56 * KS, 200 * KS));
+  assert(rule::cutConflict(0, 36 * KS, 36 * KS));
+  assert(!rule::cutConflict(0, 39 * KS, 36 * KS));
 }

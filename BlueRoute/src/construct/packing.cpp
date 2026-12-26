@@ -6,6 +6,7 @@
 
 #include "brx/route_windows.hpp"
 #include "brx/twig_batches.hpp"
+#include "brx/refinement.hpp"
 
 void construct(int threads) {
   vector<int> order(NETS.size());
@@ -26,6 +27,8 @@ void construct(int threads) {
   vector<int> serial;
   vector<Router> RS(max(1, threads));
   globalPlan();
+  if (anyNdr)
+    brx::prepareNdrTapers();
   for (auto &N : NETS)
     N.halo = N.crit; // HALO=2: coupling halo on every critical net
   for (auto &n : NETS)
@@ -33,10 +36,23 @@ void construct(int threads) {
       n.halo = n.crit = true;
   {
     gClk = true;
-    for (int id : order)
-      if (NETS[id].crit && NETS[id].terms.size() >= 2) {
-        RS[0].routeNet(id, false);
-      }
+    // NDR nets first: their rule spacing is hard, the coupling halos of the
+    // other critical nets only a preference.
+    for (int pass = anyNdr ? 0 : 1; pass < 2; ++pass)
+      for (int id : order)
+        if (NETS[id].crit && NETS[id].terms.size() >= 2 && hardNdr(id) == !pass) {
+          RS[0].routeNet(id, false);
+          // An NDR wire takes its neighbour tracks too: a pin among earlier
+          // NDR trees may have no way out inside the net's own window.
+          // Continue the tree with the whole die open before the next net.
+          if (!pass && NETS[id].opens) {
+            // Use the same search allowance as a late tree-only repair.
+            gWork = 0;
+            gWorkCap = max(8192LL, 128 * repairSpan(NETS[id]));
+            RS[0].routeNet(id, true);
+            gWorkCap = 0;
+          }
+        }
     gClk = false;
   }
   cerr << "[construction] critical nets routed\n";
@@ -69,13 +85,14 @@ void construct(int threads) {
   };
   // Each interface net joins its components before the next one routes:
   // a bridge may cross any part of the die, so later nets must see it.
-  double macroStart = now();
+  double macroStart = now(), macroCpu = cpuNow();
   for (int id : interfaces) {
     RS.front().routeNet(id, false);
     joinComponents(id, false);
   }
   if (!interfaces.empty()) {
     cerr << "[phase] macro routes and joins " << now() - macroStart << " s\n";
+    cerr << "[cpu] macro routes and joins " << cpuNow() - macroCpu << " s\n";
     cerr << "[construction] routed " << interfaces.size() << " macro interface nets before local packing\n";
   }
   for (int id : order) {
@@ -108,13 +125,14 @@ void construct(int threads) {
     for (const auto &color : level)
       for (const auto &tile : color)
         tiled.insert(tiled.end(), tile.second.begin(), tile.second.end());
-  double tiles = now();
+  double tiles = now(), tilesCpu = cpuNow();
   routeWindows(
       tiled.size(), threads, [&](int i) { return netWindow(NETS[tiled[i]]); },
       [&](int i) { RS[omp_get_thread_num()].routeNet(tiled[i], false); });
   cerr << "[phase] tile routes " << now() - tiles << " s\n";
+  cerr << "[cpu] tile routes " << cpuNow() - tilesCpu << " s\n";
   cerr << "[construction] local tiles routed, " << serial.size() << " nets in twig packing\n";
-  double twigs = now();
+  double twigs = now(), twigsCpu = cpuNow();
   Router &R = RS.front();
   {
     vector<int> active(serial.size()), nextA;
@@ -165,6 +183,7 @@ void construct(int threads) {
     }
   }
   cerr << "[phase] twig packing " << now() - twigs << " s\n";
+  cerr << "[cpu] twig packing " << cpuNow() - twigsCpu << " s\n";
   cerr << "[construction] twig packing finished\n";
   complete(order);
 }

@@ -33,11 +33,11 @@ public:
     for (size_t i = 0; i < np; ++i)
       pages[i].store(nullptr, memory_order_relaxed);
   }
-  const Bucket &operator[](size_t i) const {
+  inline static const Bucket empty{};
+  [[gnu::always_inline]] const Bucket &operator[](size_t i) const {
     if (!pages)
       return dense[i];
     auto *page = pages[i >> shift].load(memory_order_acquire);
-    static const Bucket empty;
     return page ? (*page)[i % width] : empty;
   }
   Bucket &write(size_t i) {

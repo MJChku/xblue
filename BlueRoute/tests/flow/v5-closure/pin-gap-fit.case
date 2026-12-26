@@ -1,0 +1,23 @@
+# One M6 wire from a V5 (M5 pin) to a V6 (M7 pin) 16 nm right of it; the M7 pin's terminal also has an
+# M6 shape on the row, 48 nm past the wire end. Landing the V5 flush on the left end stretches the wire to
+# the M6 minimum length (69 nm): its right end moves to 34 nm from that pin shape, an M6.S.2 error (40 nm)
+# the witness checks do not see. The V6 blocks the right end. The fit must not take that landing, and no
+# repair may leave an M6 end that close to the pin; this board need not close (F).
+F
+D 48000 128000 8
+K Y M2 9 167 36
+K X M3 9 445 36
+K Y M4 12 125 48
+K X M5 3852 1 48
+K Y M6 2512 1 64
+K X M7 3868 1 64
+N pingap top 5
+T 0 io 3 30816 20096 chosen 0 acc 0 refine 0 macro 0 landing 0
+T 1 io 5 30944 20096 chosen 0 acc 0 refine 0 macro 0 landing 0
+P 4 3840 2470 3864 2554 0
+P 6 3852 2470 3884 2554 1
+P 5 3943 2496 4013 2528 1
+O 4 20096 31544 32104 1 1
+R 4 20096 30816 30944
+V 4 20096 30816 0
+V 5 20096 30944 0

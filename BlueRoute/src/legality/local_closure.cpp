@@ -8,6 +8,7 @@ namespace {
 bool touchesCut(Seg s, Via v) {
   return (v.k == s.L || v.k - 1 == s.L) && cross(s.L, v) == s.t && contains(s, along(s.L, v));
 }
+} // namespace
 // Slide the short M2 connection of a terminal while keeping its M3 trunk.
 // Restrict this edit to one pin and its one upward cut on that stub.
 bool shiftAccess(Tree &t, int u, Cand b) {
@@ -42,28 +43,15 @@ bool shiftAccess(Tree &t, int u, Cand b) {
   trunk->b = max(trunk->b, b.x);
   return true;
 }
+namespace {
 
 bool repair(int id, Witness w) {
   const auto &original = layouts[id];
-  auto tryEdit = [&](Tree tree) {
-    Patch p{{id, tree}};
-    if (!legalize({}, p, true)) {
-      p.at(id) = move(tree);
-      if (!legalLocalEdit(id, p))
-        return false;
-    }
-    static const Patch empty;
-    View view{empty, p};
-    if (windowErrors(id, p.at(id), view).count(w) || physicalErrors(id, p.at(id), view).count(w))
-      return false;
-    publish(p);
-    return true;
-  };
   // A valid fixed pin may connect disjoint run intervals on its own net.
   // A pure extension preserves that connection without rebuilding its topology.
   for (int i = 0; i < int(original.runs.size()); ++i) {
     Seg s = original.runs[i];
-    if (s.L != w.layer || abs(s.t / KS - w.track) > asap7::pitchNm[s.L] ||
+    if (s.L != w.layer || abs(s.t / KS - w.track) > rule::pitch[s.L] ||
         w.along * KS < s.a - 2 * LI[s.L].S || w.along * KS > s.b + 2 * LI[s.L].S)
       continue;
     Patch p{{id, original}};
@@ -76,10 +64,38 @@ bool repair(int id, Witness w) {
     publish(p);
     return true;
   }
+  if (closureMoves(id, w, [&](const Tree &t, const View &view) {
+        return !windowErrors(id, t, view).count(w) && !physicalErrors(id, t, view).count(w);
+      }))
+    return true;
+  return packEndWindow(id, w) || moveFacingEnd(id, w) || shoveForClearance(id, w) || moveBridge(id, w) ||
+         shoveForClearance(id, w, false) || shoveEnds(id, w) || jogWitness(id, w) || reconnectPair(id, w) ||
+         reconnectEnd(id, w) || reconnectPinAtEnd(id, w) || shoveContact(id, w) ||
+         moveContactToRun(id, w) || clearFixedFacing(id, w);
+}
+} // namespace
+// The topology-keeping local moves of closure around witness w: each edit
+// is legalized and kept only if resolved() accepts it.
+bool closureMoves(int id, Witness w, const function<bool(const Tree &, const View &)> &resolved) {
+  const auto &original = layouts[id];
+  auto tryEdit = [&](Tree tree) {
+    Patch p{{id, tree}};
+    if (!legalize({}, p, true)) {
+      p.at(id) = move(tree);
+      if (!legalLocalEdit(id, p))
+        return false;
+    }
+    static const Patch empty;
+    View view{empty, p};
+    if (!resolved(p.at(id), view))
+      return false;
+    publish(p);
+    return true;
+  };
   if (tryEdit(original))
     return true;
   Via pos = crossing(0, w.layer, w.track * KS, w.along * KS);
-  int radius = 4 * asap7::pitchNm[w.layer] * KS;
+  int radius = 4 * rule::pitch[w.layer] * KS;
   // Remove a local redundant cut only when the physical terminal union stays
   // connected. A via that lands on a dead-end patch has no electrical load.
   for (int k = 0; k < int(original.cuts.size()); ++k) {
@@ -156,12 +172,9 @@ bool repair(int id, Witness w) {
             return true;
         }
   }
-  return packEndWindow(id, w) || moveFacingEnd(id, w) || shoveForClearance(id, w) || moveBridge(id, w) ||
-         shoveForClearance(id, w, false) || shoveEnds(id, w) || jogWitness(id, w) || reconnectPair(id, w) ||
-         reconnectEnd(id, w) || reconnectPinAtEnd(id, w) || shoveContact(id, w);
+  return false;
 }
-} // namespace
-void closeWindows() {
+void closeWindows(bool (*repairWitness)(int, Witness)) {
   struct United {
     United() { unitedCorners = true; }
     ~United() { unitedCorners = false; }
@@ -188,6 +201,11 @@ void closeWindows() {
     o.errors = windowErrors(id, layouts[id], view);
     o.errors.merge(physicalErrors(id, layouts[id], view));
   };
+  // A repair can leave a new witness on its own or a neighbouring net, and
+  // two repairs can undo each other. The witnesses a sweep finds (resolved
+  // plus remaining) must be strictly fewer than the sweep before found, so
+  // closure takes at most as many sweeps as it first finds witnesses.
+  size_t last = SIZE_MAX;
   for (int pass = 0;; ++pass) {
     int fixed = 0, remaining = 0;
     constexpr int batch = 4096;
@@ -208,7 +226,7 @@ void closeWindows() {
           if (!windowErrors(id, layouts[id], view).count(w) &&
               !physicalErrors(id, layouts[id], view).count(w))
             continue;
-          if (repair(id, w))
+          if (repairWitness ? repairWitness(id, w) : repair(id, w))
             ++fixed;
           else
             ++remaining;
@@ -216,7 +234,18 @@ void closeWindows() {
       }
     }
     cerr << "[local closure] sweep " << pass << " resolved " << fixed << " remaining " << remaining << "\n";
-    if (!fixed) {
+    const size_t seen = size_t(fixed) + remaining;
+    const bool stalled = fixed && seen >= last;
+    last = seen;
+    if (stalled) {
+      // No progress: count what is left on the actual layouts.
+      remaining = 0;
+      for (int id = 0; id < int(layouts.size()); ++id)
+        remaining += windowErrors(id, layouts[id], view).size() + physicalErrors(id, layouts[id], view).size();
+      cerr << "[local closure] sweep " << pass << " found " << seen << " witnesses, not fewer than the sweep"
+           << " before: no progress, " << remaining << " left\n";
+    }
+    if (!fixed || stalled) {
       if (remaining)
         for (int id = 0; id < int(layouts.size()); ++id) {
           auto log = [&](const char *type, const set<Witness> &errors) {
@@ -230,7 +259,8 @@ void closeWindows() {
           log("geometry", physicalErrors(id, layouts[id], view));
         }
       if (remaining)
-        throw runtime_error("unresolved local design-rule witnesses: " + to_string(remaining));
+        throw runtime_error(string(stalled ? "local closure made no progress; " : "") +
+                            "unresolved local design-rule witnesses: " + to_string(remaining));
       return;
     }
   }

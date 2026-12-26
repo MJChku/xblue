@@ -5,7 +5,7 @@ namespace brx {
 Patch exchange(const Request &r) {
   auto a = anchor(r);
   Patch best;
-  long long gain = r.hot ? -160 : 0;
+  long long gain = r.hot ? -2 * rule::viaCost : 0;
   for (auto b : otherRuns(r, a, 4)) {
     auto p = exchangeTracks(r, a, b);
     if (p.empty() || !legalize(r.view.base, p))
@@ -18,6 +18,8 @@ Patch exchange(const Request &r) {
       best = move(p);
     }
   }
+  if (!best.empty())
+    markLegal();
   return best;
 }
 } // namespace brx

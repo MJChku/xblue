@@ -7,9 +7,9 @@ namespace brx {
 // line ends, so distinguish them from conductors in the diagnostic.
 void describeWitness(int id, Witness w, const View &view) {
   int layer = w.layer;
-  int reach = 2 * max(asap7::pitchNm[layer], asap7::cornerNm[layer]);
+  int reach = 2 * max(rule::pitch[layer], rule::corner[layer]);
   for (int d : {-1, 0, 1}) {
-    int track = w.track + d * asap7::pitchNm[layer];
+    int track = w.track + d * rule::pitch[layer];
     auto neighbors = nearby(view, layer, track * KS, (w.along - reach) * KS, (w.along + reach) * KS);
     sort(neighbors.begin(), neighbors.end(),
          [](Iv a, Iv b) { return tie(a.lo, a.hi, a.net) < tie(b.lo, b.hi, b.net); });
@@ -37,7 +37,7 @@ void describeWitness(int id, Witness w, const View &view) {
         cerr << "[contact] " << NETS[owner].name << " V" << cut.k + 1 << " " << cut.y / KS << " "
              << cut.x / KS << "\n";
     for (auto p : exposedLandings(owner, tree))
-      if (p.layer == layer && abs(p.track - w.track) <= asap7::pitchNm[layer] && p.low <= w.along + reach &&
+      if (p.layer == layer && abs(p.track - w.track) <= rule::pitch[layer] && p.low <= w.along + reach &&
           w.along - reach <= p.high)
         cerr << "[landing] " << NETS[owner].name << " M" << layer + 2 << " track " << p.track << " along "
              << p.low << ".." << p.high << " inward " << p.inward << "\n";

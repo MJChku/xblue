@@ -11,7 +11,7 @@ LayerPlans enumerate(int L0, int kind, int Lt, int D, bool direct, bool clock) {
   function<void()> rec = [&]() {
     int last = cur.back();
     bool okEnd = kind == 0 ? last == Lt : abs(last - Lt) == 1;
-    // ASAP7: M2 runs along the cell rows over the pins; use it only for the pin stubs at the ends
+    // Layer 0 runs along the cell rows over the pins; use it only for the pin stubs at the ends
     if (okEnd) {
       for (size_t i = 1; i + 1 < cur.size(); i++)
         if (cur[i] == 0)
@@ -21,7 +21,9 @@ LayerPlans enumerate(int L0, int kind, int Lt, int D, bool direct, bool clock) {
     }
     if (okEnd) {
       int top = *max_element(cur.begin(), cur.end());
-      int kk = (int)cur.size() - 1;
+      int kk = 0;
+      for (size_t i = 1; i < cur.size(); i++)
+        kk += rule::viaWeight[max(cur[i], cur[i - 1])];
       int lw = clock ? clkLayW : layW;
       int cost =
           kk * (clock ? clkVia : viaW) + lw * abs(top - D) + (top < D ? (clock ? 2 : lowPen) * (D - top) : 0);
@@ -54,14 +56,18 @@ LayerPlans enumerate(int L0, int kind, int Lt, int D, bool direct, bool clock) {
 // agree. The ranking and tie order depend only on these discrete inputs.
 const vector<vector<int>> &layerPlans(int from, int kind, int to, long long distance) {
   int level = distance < pld1 ? 1 : distance < pld2 ? 2 : distance < pld3 ? 3 : 4;
-  if (gClk)
-    level = min(MAXL, distance < clkShort ? 1 : distance < clkMid ? 3 : 5);
+  // An NDR wire takes gNdrTracks tracks: its distance bands count its
+  // length that many times over.
+  if (gClk) {
+    long long span = distance * gNdrTracks;
+    level = min(MAXL, span < clkShort ? 1 : span < clkMid ? 3 : 5);
+  }
   bool direct = distance <= m2Direct;
   struct Entry {
     std::once_flag built;
     LayerPlans routes;
   };
-  static Entry table[NL][2][NL][NL][2][2];
+  static Entry table[NLMAX][2][NLMAX][NLMAX][2][2];
   auto &entry = table[from][kind][to][level][direct][gClk];
   std::call_once(entry.built, [&] { entry.routes = enumerate(from, kind, to, level, direct, gClk); });
   return entry.routes;

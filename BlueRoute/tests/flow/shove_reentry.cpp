@@ -5,6 +5,7 @@
 // runs under the outer shove: it then moved the wrong index while the
 // occupancy and cuts moved with s0, so s0 kept its metal without an
 // occupancy entry (sky130hd jpeg: a met2 short _19449_ / _19451_).
+#include "../technology.hpp"
 #include "brx/constructor.hpp"
 #include <cassert>
 #include <map>
@@ -36,10 +37,11 @@ static bool consistent(const char *when) {
   return false;
 }
 int main() {
+  loadTechnology();
   DIEX = DIEY = 1600 * KS;
   for (int l = 0; l < NL; ++l) {
     TIX[l].assign(DIEX + 1, -1);
-    LI[l].tp = asap7::pitchNm[l] * KS;
+    LI[l].tp = rule::pitch[l] * KS;
     for (int tr = 12 * KS; tr < DIEX; tr += LI[l].tp) {
       TIX[l][tr] = TRK[l].size();
       TRK[l].push_back(tr);

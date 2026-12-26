@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "technology.hpp"
 #include "brx/moves.hpp"
 #include "brx/rules.hpp"
 #include "brx/window_rules.hpp"
@@ -25,18 +26,19 @@ void addNet(Tree tree) {
 }
 } // namespace
 int main() {
+  loadTechnology();
   constexpr int nm = KS;
-  assert(asap7::facingEnds(0, 0));
-  assert(asap7::facingEnds(19 * nm, 0));
-  assert(!asap7::facingEnds(20 * nm, 0));
-  assert(!asap7::facingEnds(-1, 0));
-  assert(!asap7::cutConflict(0, 0, 36 * nm));
-  assert(asap7::cutConflict(0, 0, 35 * nm));
-  assert(asap7::cutConflict(2, 48 * nm, 36 * nm)); // V3 diagonal
-  assert(asap7::cutConflict(3, 48 * nm, 48 * nm)); // V4 diagonal
-  assert(!asap7::cutConflict(4, 64 * nm, 48 * nm));
-  assert(asap7::cutConflict(4, 0, 48 * nm));
-  assert(!asap7::cutConflict(5, 64 * nm, 64 * nm));
+  assert(rule::facingEnds(0, 0));
+  assert(rule::facingEnds(19 * nm, 0));
+  assert(!rule::facingEnds(20 * nm, 0));
+  assert(!rule::facingEnds(-1, 0));
+  assert(!rule::cutConflict(0, 0, 36 * nm));
+  assert(rule::cutConflict(0, 0, 35 * nm));
+  assert(rule::cutConflict(2, 48 * nm, 36 * nm)); // V3 diagonal
+  assert(rule::cutConflict(3, 48 * nm, 48 * nm)); // V4 diagonal
+  assert(!rule::cutConflict(4, 64 * nm, 48 * nm));
+  assert(rule::cutConflict(4, 0, 48 * nm));
+  assert(!rule::cutConflict(5, 64 * nm, 64 * nm));
   DIEX = DIEY = 1024 * nm;
   for (int l = 0; l < NL; ++l) {
     TIX[l].assign(DIEX + 1, -1);

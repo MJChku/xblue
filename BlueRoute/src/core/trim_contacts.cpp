@@ -15,6 +15,9 @@ bool trimContacts(int id, Tree &t, int index) {
   for (const auto &term : NETS[id].terms)
     if (term.ioL == s.L && term.iot == s.t && contains(s, term.ioa))
       touch(term.ioa);
+  for (auto j : t.jogs)
+    if (j.L == s.L && (j.t1 == s.t || j.t2 == s.t) && contains(s, j.a))
+      touch(j.a);
   if (lo > hi)
     return false;
   s.a = lo;

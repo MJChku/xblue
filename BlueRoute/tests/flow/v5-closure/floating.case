@@ -1,0 +1,21 @@
+# Two terminals on one M6 wire between two V5s, a dead M5 stub past the far V5 (from review).
+# Opening the wire beside the blocked V5 strands the far V5, its M6 piece and the stub: closure must
+# not leave that floating island.
+D 48000 128000 8
+K Y M2 9 167 36
+K X M3 9 445 36
+K Y M4 12 125 48
+K X M5 3852 1 48
+K X M5 12588 1 48
+K Y M6 2512 1 64
+K X M7 16 1 64
+N floating top 5
+T 0 io 3 30816 20096 chosen 0 acc 0 refine 0 macro 0 landing 0
+T 1 io 4 20096 30912 chosen 0 acc 0 refine 0 macro 0 landing 0
+P 4 3840 2470 3864 2554 0
+P 5 3852 2496 3884 2528 1
+R 3 30816 20096 20336
+R 3 100704 20096 20336
+R 4 20096 30816 100704
+V 4 20096 100704 0
+V 4 20096 30816 0

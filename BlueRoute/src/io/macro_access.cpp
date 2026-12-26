@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/io/macro_access.hpp"
 #include "brx/occupancy.hpp"
+#include "brx/window_rules.hpp"
 
 namespace brx::io {
 namespace {
@@ -22,7 +23,7 @@ public:
   void add(int layer, Obstacle obstacle) {
     auto &s = obstacle.shape;
     bool horizontal = LI[layer].vert;
-    int margin = max(6 * asap7::halfWidthNm[layer], asap7::cornerNm[layer]) + s.clearance;
+    int margin = max(6 * rule::halfWidth[layer], rule::corner[layer]) + s.clearance;
     int lo = (horizontal ? s.y1 : s.x1) - margin, hi = (horizontal ? s.y2 : s.x2) + margin;
     int a = lo / spanNm, b = hi / spanNm;
     if (bins.empty())
@@ -71,19 +72,22 @@ bool clear(const Obstacles &obstacles, int l, Shape wire, const Shape &portShape
     int dx = max(wire.x1 - r.x2, r.x1 - wire.x2), dy = max(wire.y1 - r.y2, r.y1 - wire.y2);
     int side = h ? dy : dx, along = h ? dx : dy;
     int rlo = h ? r.x1 : r.y1, rhi = h ? r.x2 : r.y2;
-    // A lead beside a short (< 25 nm) pin whose end is near the port's inner
-    // tip gets a Lef58EolKeepOut against that pin. The pin is no longer short
-    // once its own lead extends it. In a dense boundary column (fakeram, 24 nm
-    // pins at 48 nm pitch) every pin has such a neighbour, so waive the check
-    // for an aligned pin of the same macro that belongs to a connected port.
-    // connectMacroPorts then requires that pin to receive its own lead.
-    if (innerTip != INT_MIN && (l == 2 || l == 3) && side >= 0 && side <= 24 && rhi - rlo < 25 &&
-        innerTip >= rlo - 24 && innerTip <= rhi + 24) {
+    // A lead beside a short pin (narrower than the keepout's eol width) whose
+    // end is near the port's inner tip, on a layer with the deck's minimum
+    // parallel run, gets an EOL keepout against that pin. The pin is no
+    // longer short once its own lead extends it. In a dense boundary column
+    // (fakeram, 24 nm pins at 48 nm pitch) every pin has such a neighbour, so
+    // waive the check for an aligned pin of the same macro that belongs to a
+    // connected port. connectMacroPorts then requires that pin to receive its
+    // own lead.
+    const int keep = rule::keepoutSide[l];
+    if (innerTip != INT_MIN && rule::minimumOverlap(l) && side >= 0 && side <= keep &&
+        rhi - rlo < rule::keepoutWidth[l] && innerTip >= rlo - keep && innerTip <= rhi + keep) {
       if (cell != p.cell || obs || (rlo != innerTip && rhi != innerTip) || !escapingPins.count(pinKey(cell, r)))
         return false;
       waivedPins.push_back(pinKey(cell, r));
     }
-    int space = asap7::fixedSideSpacingNm(l, min(r.x2 - r.x1, r.y2 - r.y1)) + r.clearance;
+    int space = rule::fixedSideSpacing(l, min(r.x2 - r.x1, r.y2 - r.y1)) + r.clearance;
     // A wide-wire PRL table applies only to projecting edges. A port
     // leaving a macro corner can pass a diagonal, recessed PG pin.
     if (side >= 0 && along >= 0) {
@@ -93,11 +97,25 @@ bool clear(const Obstacles &obstacles, int l, Shape wire, const Shape &portShape
           h ? max(portShape.x1 - r.x2, r.x1 - portShape.x2) : max(portShape.y1 - r.y2, r.y1 - portShape.y2);
       if (wire.layer == portShape.layer && pinAlong < 0 && side >= space)
         return true;
-      int corner = asap7::cornerNm[l] + r.clearance;
+      int corner = rule::corner[l] + r.clearance;
       if (side < corner && along < corner)
         return false;
-    } else if ((along < 0 && side < space) || (side < 0 && along < gap + r.clearance))
+    } else if (along < 0 && side < space)
       return false;
+    else if (side < 0) {
+      // Facing ends overlap across the track: the PRL table applies as well
+      // (a lead ending in line with a wide PG wire needs its wide spacing),
+      // unless the lead's end faces the shape through its own port: then the
+      // port's fixed end faces it.
+      int wlo = h ? wire.x1 : wire.y1, whi = h ? wire.x2 : wire.y2;
+      int plo = h ? portShape.x1 : portShape.y1, phi = h ? portShape.x2 : portShape.y2;
+      int pside = h ? max(wire.y1 - portShape.y2, portShape.y1 - wire.y2)
+                    : max(wire.x1 - portShape.x2, portShape.x1 - wire.x2);
+      bool beyond = rlo >= whi ? plo <= whi && phi > whi : phi >= wlo && plo < wlo;
+      bool throughPort = wire.layer == portShape.layer && pside < 0 && beyond;
+      if (along < (throughPort ? gap + r.clearance : max(gap + r.clearance, space)))
+        return false;
+    }
     return true;
   });
 }
@@ -107,12 +125,13 @@ bool throughPort(const MacroPort &port, const Shape &s, int layer) {
   bool horizontal = LI[layer].vert;
   int crossLo = horizontal ? s.y1 : s.x1, crossHi = horizontal ? s.y2 : s.x2;
   int alongLo = horizontal ? s.x1 : s.y1, alongHi = horizontal ? s.x2 : s.y2;
-  const int preferred = layer == 3 ? layer - 1 : layer + 1;
+  // Below a FLUSH cut, prefer the layer beneath over the flush landing layer.
+  const int preferred = layer == FLUSH - 1 ? layer - 1 : layer + 1;
   for (int next : {preferred, 2 * layer - preferred}) {
     if (next < 0 || next >= NL)
       continue;
     int cut = max(layer, next);
-    int pad = layer < next ? asap7::lowerPadNm[cut] : asap7::upperPadNm[cut];
+    int pad = layer < next ? rule::lowerPad[cut] : rule::upperPad[cut];
     for (int track = trackCeil(layer, crossLo * KS + LI[layer].ext);
          onTrack(layer, track) && track + LI[layer].ext <= crossHi * KS; track = trackStep(layer, track, 1)) {
       for (int col = trackCeil(next, (alongLo + pad) * KS); onTrack(next, col) && col <= (alongHi - pad) * KS;
@@ -137,6 +156,110 @@ bool throughPort(const MacroPort &port, const Shape &s, int layer) {
   }
   return false;
 }
+// A pin's exit is claimed before later pins' leads exist, and a later lead
+// is installed as fixed metal: a lead is mandatory and a claim is not. After
+// each port's access (boundary lead, through-port cut or enclosed M4 via),
+// every other net's claim whose footprint that geometry overlaps is
+// released and made again at once against the board with it, or dropped.
+// The footprint is every interval the claim holds: its crossing, its
+// landing and the wide landings of its provisional cut
+// (macroExitOverlapped reads the occupancy, so a lead's off-track
+// projection onto neighbouring tracks counts). Claims are binned by their
+// provisional cut together with the cut each claimed lead arrived through.
+// The bins only pick the claims near the new geometry.
+map<pair<int, int>, Via> arrivals;
+map<pair<int, int>, vector<pair<int, int>>> claimBins;
+int claimBin = 1, claimMargin = 0;
+void noteClaim(int net, int terminal, Via arrival) {
+  arrivals[{net, terminal}] = arrival;
+  auto [k, x, y] = NETS[net].terms[terminal].macroExit;
+  if (k >= 0)
+    claimBins[{x / claimBin, y / claimBin}].push_back({net, terminal});
+}
+// Move the other nets' claims that net's geometry added since the counts
+// in `before` (leads, lead cuts, landings) now overlaps.
+void displaceClaims(int net, array<size_t, 3> before) {
+  const auto &n = NETS[net];
+  int x1 = INT_MAX, y1 = INT_MAX, x2 = INT_MIN, y2 = INT_MIN;
+  auto cover = [&](int l, int t, int a, int b) {
+    int xa = LI[l].vert ? t : a, xb = LI[l].vert ? t : b, ya = LI[l].vert ? a : t, yb = LI[l].vert ? b : t;
+    x1 = min(x1, xa), x2 = max(x2, xb), y1 = min(y1, ya), y2 = max(y2, yb);
+  };
+  for (size_t i = before[0]; i < n.leads.size(); ++i)
+    cover(n.leads[i].L, n.leads[i].t, n.leads[i].a, n.leads[i].b);
+  for (size_t i = before[1]; i < n.leadCuts.size(); ++i)
+    x1 = min(x1, n.leadCuts[i].x), x2 = max(x2, n.leadCuts[i].x), y1 = min(y1, n.leadCuts[i].y),
+    y2 = max(y2, n.leadCuts[i].y);
+  for (size_t i = before[2]; i < n.accessLandings.size(); ++i)
+    cover(n.accessLandings[i].L, n.accessLandings[i].t, n.accessLandings[i].a, n.accessLandings[i].b);
+  if (x1 > x2)
+    return;
+  vector<pair<int, int>> near;
+  for (int i = (x1 - claimMargin) / claimBin; i <= (x2 + claimMargin) / claimBin; ++i)
+    for (int j = (y1 - claimMargin) / claimBin; j <= (y2 + claimMargin) / claimBin; ++j)
+      if (auto it = claimBins.find({i, j}); it != claimBins.end())
+        for (auto c : it->second)
+          if (c.first != net)
+            near.push_back(c);
+  sort(near.begin(), near.end());
+  near.erase(unique(near.begin(), near.end()), near.end());
+  for (auto [owner, terminal] : near) {
+    auto &t = NETS[owner].terms[terminal];
+    auto [k, x, y] = t.macroExit;
+    if (k < 0 || !macroExitOverlapped(owner, t))
+      continue;
+    auto &v = claimBins[{x / claimBin, y / claimBin}];
+    v.erase(find(v.begin(), v.end(), pair<int, int>{owner, terminal}));
+    releaseMacroExit(owner, t);
+    if (reserveMacroExit(owner, t, arrivals[{owner, terminal}]))
+      noteClaim(owner, terminal, arrivals[{owner, terminal}]);
+  }
+}
+// A crossing at `col` on layer cross, off a lead at `at` on layer l, may
+// land on any track of l within four pitches (reserveMacroExit's targets)
+// that is free there. Whether the landing on one of them faces a lead tip.
+template <class Dead> bool deadApproach(int net, int l, int cross, int col, int at, Dead &&dead) {
+  if (l < 0 || l >= NL || !rule::corner[l] || abs(cross - l) != 1)
+    return false;
+  int k = max(l, cross), pad = (l < cross ? rule::lowerPad[k] : rule::upperPad[k]) * KS;
+  for (int q = trackCeil(l, at - 4 * LI[l].tp); onTrack(l, q) && q <= at + 4 * LI[l].tp; q = trackStep(l, q, 1))
+    if (OCC[l].isFree(q, col - pad, col + pad, net) && dead(q, pad))
+      return true;
+  return false;
+}
+// Whether lead `wire` of net puts a tip (on a track within the
+// convex-corner spacing of its edges, beyond its reach) before a landing an
+// approach of another net's claimed crossing may use.
+bool killsApproach(int net, const Shape &wire) {
+  auto f = fixedSpan(wire, false);
+  int l = f.l;
+  if (l < 0 || !rule::corner[l])
+    return false;
+  const int tip = LI[l].ext + rule::corner[l] * KS;
+  int x1 = LI[l].vert ? f.c1 : f.a, x2 = LI[l].vert ? f.c2 : f.b, y1 = LI[l].vert ? f.a : f.c1,
+      y2 = LI[l].vert ? f.b : f.c2;
+  vector<pair<int, int>> near;
+  for (int i = (x1 - claimMargin) / claimBin; i <= (x2 + claimMargin) / claimBin; ++i)
+    for (int j = (y1 - claimMargin) / claimBin; j <= (y2 + claimMargin) / claimBin; ++j)
+      if (auto it = claimBins.find({i, j}); it != claimBins.end())
+        for (auto c : it->second)
+          if (c.first != net)
+            near.push_back(c);
+  sort(near.begin(), near.end());
+  near.erase(unique(near.begin(), near.end()), near.end());
+  const vector<int> low{f.a}, high{f.b};
+  for (auto [owner, terminal] : near) {
+    const auto &t = NETS[owner].terms[terminal];
+    if (t.macroExit[0] < 0)
+      continue;
+    if (deadApproach(owner, l, t.ioL, t.iot, t.ioa, [&](int q, int pad) {
+          bool reach = q > f.c1 - f.reach && q < f.c2 + f.reach, tips = q > f.c1 - tip && q < f.c2 + tip;
+          return tips && !reach && approachDead(l, q, t.iot, pad, low, high) && !approachDead(l, q, t.iot, pad);
+        }))
+      return true;
+  }
+  return false;
+}
 // Waived neighbour pins, each with the pin whose lead relied on it, and the
 // pins that received an outward lead.
 vector<pair<PinKey, PinKey>> relied;
@@ -146,7 +269,7 @@ bool escape(const MacroPort &p, const Shape &s, int l, int next, Obstacles &obst
     return false;
   const bool horizontal = LI[l].vert;
   const int k = max(l, next);
-  const int w = LI[l].ext / KS, pad = l < next ? asap7::lowerPadNm[k] : asap7::upperPadNm[k];
+  const int w = LI[l].ext / KS, pad = l < next ? rule::lowerPad[k] : rule::upperPad[k];
   int lo = horizontal ? s.x1 : s.y1, hi = horizontal ? s.x2 : s.y2;
   int sideLo = horizontal ? p.boundary.x1 : p.boundary.y1,
       sideHi = horizontal ? p.boundary.x2 : p.boundary.y2;
@@ -180,7 +303,7 @@ bool escape(const MacroPort &p, const Shape &s, int l, int next, Obstacles &obst
       int edge = normal ? (dir < 0 ? lo : hi) : source;
       // Existing pin metal participates in the minimum-area polygon.
       int pinLength = normal ? 2 * w : w;
-      int length = max(pad, asap7::minLengthNm[l] - pinLength - pad);
+      int length = max(pad, rule::minLength[l] - pinLength - pad);
       if (normal && onTrack(l, track * KS))
         length = max(length, (3 * LI[l].w + LI[l].S + LI[l].pad) / KS);
       int first = (edge + dir * length) * KS;
@@ -211,6 +334,17 @@ bool escape(const MacroPort &p, const Shape &s, int l, int next, Obstacles &obst
         if (!clear(obstacles, l, outside, s, p, LI[l].S / KS, true, normal ? (dir < 0 ? hi : lo) : INT_MIN))
           break;
         const int along = track * KS;
+        // OpenROAD's checker sees a via whose opposite-layer pad meets a
+        // worker window without the wire around its landing (exposedLandings).
+        // The lead's landing then faces the block on its own: its end keeps
+        // the block's side spacing (the PRL row of the block's width).
+        if (useVia && normal) {
+          int other = l < next ? rule::upperPad[k] : rule::lowerPad[k];
+          int gap = dir < 0 ? lo - (dest + pad) : (dest - pad) - hi;
+          int need = rule::fixedSideSpacing(l, min(p.boundary.x2 - p.boundary.x1, p.boundary.y2 - p.boundary.y1));
+          if (gap < need && boundarySide(track, rule::halfWidth[l], other, LI[l].vert))
+            continue;
+        }
         optional<Seg> landing;
         if (useVia) {
           landing = fitMacroLanding(p.net, next, col, along);
@@ -218,12 +352,20 @@ bool escape(const MacroPort &p, const Shape &s, int l, int next, Obstacles &obst
             continue;
         } else if (!OCC[l].isFree(along, col - LI[l].pad, col + LI[l].pad, p.net))
           continue;
+        // A claimed crossing keeps a legal line end on each approach, its
+        // own and those of the claims near this lead.
+        if (!preference && useVia &&
+            (deadApproach(p.net, l, next, col, along, [&](int q, int pad) { return approachDead(l, q, col, pad); }) ||
+             killsApproach(p.net, wire)))
+          continue;
         t.macroPort = true;
         t.ioL = useVia ? next : l;
         t.iot = useVia ? col : along;
         t.ioa = useVia ? along : col;
         if (!preference && !reserveMacroExit(p.net, t, {k, x, y}))
           continue;
+        if (!preference)
+          noteClaim(p.net, p.terminal, {k, x, y});
         n.leads.push_back({l, along, a * KS, b * KS});
         for (auto &pin : waivedPins)
           relied.emplace_back(pin, pinKey(p.cell, s));
@@ -235,7 +377,10 @@ bool escape(const MacroPort &p, const Shape &s, int l, int next, Obstacles &obst
           t.needsLanding = true;
           installMacroLanding(p.net, *landing);
         }
-        installFixed(wire, p.net, false);
+        // Only the lead's own track belongs to the net: off-track metal
+        // keeps even the net's own wires spaced (a wire on a track the lead
+        // reaches would merge with it into one non-rectangular polygon).
+        installFixed(wire, p.net, false, along);
         obstacles[s.layer].add(l, {wire, nullptr, false});
         return true;
       }
@@ -250,24 +395,25 @@ void connectMacroPorts(const vector<MacroPort> &ports, const Library &lib, const
   Obstacles board;
   for (const auto &p : ports)
     for (auto &s : p.shapes)
-      if (s.layer.size() == 2 && s.layer[0] == 'M' && s.layer[1] >= '2' && s.layer[1] <= '7')
+      if (routingLayer(s.layer) >= 0)
         board[s.layer];
-  if (board.count("M4"))
-    board["M3"];
+  // Pins on routing layer 2 may descend through an enclosed cut to layer 1.
+  if (NL > 2 && board.count(LI[2].name))
+    board[LI[1].name];
   // Each layer indexes its own obstacles in the serial order. A large die
-  // has millions of fixed shapes: test the layer name without a map lookup.
-  vector<pair<char, ObstacleStripes *>> layers;
+  // has millions of fixed shapes: compare the layer name, no map lookup.
+  vector<pair<const string *, ObstacleStripes *>> layers;
   for (auto &[name, stripes] : board)
-    layers.push_back({name[1], &stripes});
+    layers.push_back({&name, &stripes});
   vector<const Master *> masters(d.cells.size());
 #pragma omp parallel for schedule(static)
   for (size_t i = 0; i < d.cells.size(); ++i)
     masters[i] = &lib.masters.at(d.cells[i].master);
 #pragma omp parallel for schedule(dynamic, 1)
   for (size_t task = 0; task < layers.size(); ++task) {
-    auto [digit, stripes] = layers[task];
-    int l = digit - '2';
-    auto mine = [&](const Shape &s) { return s.layer.size() == 2 && s.layer[0] == 'M' && s.layer[1] == digit; };
+    auto [name, stripes] = layers[task];
+    int l = routingLayer(*name);
+    auto mine = [&](const Shape &s) { return s.layer == *name; };
     for (auto &s : d.fixed)
       if (mine(s))
         stripes->add(l, {s, nullptr, false});
@@ -292,24 +438,35 @@ void connectMacroPorts(const vector<MacroPort> &ports, const Library &lib, const
   escapingPins.clear();
   relied.clear();
   extended.clear();
+  arrivals.clear();
+  claimBins.clear();
+  // A claim reaches four pitches from its lead's end; a fixed lead
+  // rectangle, a cut's wide landings and a landing reach a few pitches across.
+  int pitch = 0;
+  for (int l = 0; l < NL; ++l)
+    pitch = max(pitch, LI[l].tp + LI[l].S + LI[l].pad + rule::minLength[l] * KS);
+  claimMargin = 8 * pitch;
+  claimBin = max(1, 4 * pitch);
   for (const auto &p : ports)
     for (auto &s : p.shapes)
       escapingPins.insert(pinKey(p.cell, s));
   for (const auto &p : ports) {
+    const auto &own = NETS[p.net];
+    array<size_t, 3> before{own.leads.size(), own.leadCuts.size(), own.accessLandings.size()};
     bool ok = false;
     for (auto &s : p.shapes)
       for (int l = 0; l < NL && !ok; ++l)
         if (s.layer == LI[l].name) {
-          const int next = l == 3 ? l - 1 : l + 1;
+          const int next = l == FLUSH - 1 ? l - 1 : l + 1;
           ok = throughPort(p, s, l) || escape(p, s, l, next, board);
           if (!ok && l == 2) {
             ok = enclosedM4Access(
                 p, s, [&](const Shape &metal) { return clear(board, 1, metal, s, p, LI[1].S / KS, false); });
             if (ok) {
               auto row = NETS[p.net].leads.back();
-              board["M3"].add(
-                  1,
-                  {{"M3", row.t / KS - 9, row.a / KS - 9, row.t / KS + 9, row.b / KS + 9}, nullptr, false});
+              const int h = rule::halfWidth[1];
+              board[LI[1].name].add(
+                  1, {{LI[1].name, row.t / KS - h, row.a / KS - h, row.t / KS + h, row.b / KS + h}, nullptr, false});
             }
           }
           if (!ok)
@@ -317,7 +474,26 @@ void connectMacroPorts(const vector<MacroPort> &ports, const Library &lib, const
         }
     if (!ok)
       throw runtime_error("no free boundary escape on " + p.cell->name + " for " + NETS[p.net].name);
+    displaceClaims(p.net, before);
   }
+  // displaceClaims looks only at the claims binned near each port's new
+  // geometry. Any claim still overlapped after the last port (none on the
+  // designs and tests so far) is released here and made again, in port order.
+  vector<const MacroPort *> moved;
+  for (const auto &p : ports) {
+    auto &t = NETS[p.net].terms[p.terminal];
+    if (t.macroExit[0] >= 0 && macroExitOverlapped(p.net, t)) {
+      releaseMacroExit(p.net, t);
+      moved.push_back(&p);
+    }
+  }
+  for (auto p : moved) {
+    auto &t = NETS[p->net].terms[p->terminal];
+    if (t.macroExit[0] < 0)
+      reserveMacroExit(p->net, t, arrivals[{p->net, p->terminal}]);
+  }
+  arrivals.clear();
+  claimBins.clear();
   for (auto &[pin, user] : relied)
     if (!extended.count(pin))
       throw runtime_error("boundary escape on " + get<0>(user)->name + " leaves the short " + get<1>(pin) +

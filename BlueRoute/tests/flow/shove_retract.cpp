@@ -7,8 +7,10 @@
 // crosses it, and an M4 run, last, joins it through a via. The M2 shove
 // first absorbs the overlapping M2 fragment at index 0, which moves M4
 // there, then fails on the fixed pin via. M4 must still be tried.
+#include "../technology.hpp"
 #include "brx/constructor.hpp"
 int main() {
+  loadTechnology();
   DIEX = DIEY = 1200 * KS;
   for (int l = 0; l < NL; ++l) {
     TIX[l].assign(DIEX + 1, -1);
@@ -24,7 +26,7 @@ int main() {
       }
     }
     LI[l].tn = TRK[l].size();
-    LI[l].tp = asap7::pitchNm[l] * KS;
+    LI[l].tp = rule::pitch[l] * KS;
     OCC[l].init(l, DIEX);
     CUT[l].init(l);
   }

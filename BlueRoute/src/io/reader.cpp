@@ -122,7 +122,7 @@ int Reader::nm() {
   if (t.empty() || *end || !std::isfinite(n) || std::abs(n) > 100000)
     error("invalid LEF distance '" + t + "'");
   next();
-  return static_cast<int>(std::nearbyint(n * 1000));
+  return static_cast<int>(std::nearbyint(n * dbuPerMicron));
 }
 Point Reader::point() {
   expect("(");

@@ -33,7 +33,7 @@ bool Router::connect1(Net &N, int netId, int u, vector<char> &inTree, long long 
       }
     for (int si = 0; si < (int)N.segs.size(); si++) {
       const Seg &s = N.segs[si];
-      if (s.a == s.b)
+      if (s.a == s.b || isApart(s))
         continue;
       long long d;
       if (LI[s.L].vert)
@@ -96,7 +96,7 @@ bool Router::connect1(Net &N, int netId, int u, vector<char> &inTree, long long 
       len += N.segs[i].b - N.segs[i].a;
     long long d = g.d / 4;
     int nv = (int)(N.vias.size() - nv0);
-    if (len > d * clkDetour / 100 + 4000 || nv > clkMaxVia) {
+    if (len > d * clkDetour / 100 + DU(4000) || nv > clkMaxVia) {
       undoTo(N, netId, ns0, nv0);
       if (inRepair)
         detRejected = true;

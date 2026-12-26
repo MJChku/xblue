@@ -1,5 +1,39 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/constructor.hpp"
+#include "brx/physical.hpp"
+
+// Runs of a component whose terminals are all outside the tree, with a
+// cell pin among them: a repair attaching there stays apart from the tree.
+// A port or macro pin may join its metal only when its landing is attached
+// after construction. With one in the tree nothing is known apart; a
+// component is apart only by a cell pin's terminal.
+bool repairApart = false;
+vector<array<int, 4>> apartRuns(int id, const Net &N, const vector<char> &inTree) {
+  vector<array<int, 4>> apart;
+  int n = N.terms.size();
+  auto cell = [&](int u) { return N.terms[u].ioL < 0 && !N.terms[u].macroPort; };
+  for (int u = 0; u < n; ++u)
+    if (inTree[u] && !cell(u))
+      return apart;
+  if (N.segs.empty())
+    return apart;
+  auto groups = terminalGroups(id, N);
+  set<int> tree, other;
+  for (int u = 0; u < n; ++u)
+    (inTree[u] || !cell(u) ? tree : other).insert(groups[u]);
+  vector<ComponentRun> runs;
+  for (auto &r : componentRuns(id, N))
+    if (other.count(r.group) && !tree.count(r.group))
+      runs.push_back(r);
+  if (!runs.empty())
+    for (const Seg &s : N.segs)
+      if (any_of(runs.begin(), runs.end(), [&](const ComponentRun &r) {
+            return r.run.L == s.L && r.run.t == s.t && r.run.a <= s.a && s.b <= r.run.b;
+          }))
+        apart.push_back({s.L, s.t, s.a, s.b});
+  sort(apart.begin(), apart.end());
+  return apart;
+}
 
 void Router::routeNet(int netId, bool repair) {
   Net &N = NETS[netId];
@@ -37,11 +71,15 @@ void Router::routeNet(int netId, bool repair) {
     inTree[s0] = 1;
   } else
     N.opens = 0;
+  apart.clear();
+  if (repair && repairApart)
+    apart = apartRuns(netId, N, inTree);
   int done = (int)count(inTree.begin(), inTree.end(), 1);
   vector<char> failed(n, 0);
   bool doShove = repair;
   inRepair = repair;
   curNet = netId;
+  gNdrTracks = hardNdr(netId) ? ndrTracks[ndrClass[netId]] : 1;
   netTop = N.routingTop;
   beamW = repair ? repBeam : 3;
   vector<long long> nearest(n, LLONG_MAX);
@@ -75,6 +113,8 @@ void Router::routeNet(int netId, bool repair) {
           }
         for (size_t si = repair ? 0 : newSegments; si < N.segs.size(); ++si) {
           const Seg &s = N.segs[si];
+          if (isApart(s))
+            continue;
           long long d;
           if (LI[s.L].vert)
             d = llabs(x - s.t) + (y < s.a ? s.a - y : y > s.b ? y - s.b : 0);
@@ -164,5 +204,6 @@ void Router::routeNet(int netId, bool repair) {
       }
     }
   }
+  apart.clear();
   releaseNet(netId);
 }

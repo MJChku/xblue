@@ -12,12 +12,14 @@
 struct GRun {
   int f, a, b;
 }; // gcell row (H) or column (V) f, span a..b (gcells)
-static constexpr int GPC = 8000, GPDET = 2;
+static constexpr int GPDET = 2;
+static int GPC = 8000; // gcellSize, set in globalPlan
 static constexpr double GPDER = 0.5, GPPRED = 1.0;
 static vector<vector<GRun>> GH, GV; // per net: planned H runs (row, x-span) and V runs (column, y-span)
 
 void globalPlan() {
   double t0 = now();
+  GPC = gcellSize;
   int NX = DIEX / GPC + 1, NY = DIEY / GPC + 1;
 
   double trkH = 0, trkV = 0;

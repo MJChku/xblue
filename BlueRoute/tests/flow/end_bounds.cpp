@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
+#include "../technology.hpp"
 #include "brx/end_bounds.hpp"
 #include "brx/fixed_tips.hpp"
 #include <cassert>
 int main() {
+  loadTechnology();
   using namespace brx;
   // Two movable ends must share a 43 nm increase in overlap. A third
   // stationary same-track wire limits each end to 22 nm of motion.

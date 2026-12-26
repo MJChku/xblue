@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/io/board_input.hpp"
+#include "brx/io/technology.hpp"
 #include "brx/occupancy.hpp"
 #include "brx/refinement.hpp"
 #include <cassert>
@@ -82,7 +83,8 @@ void parallelRecords(const Library &lib) {
   assert(d.fixed.size() == branches + 1 && d.cells.size() == records && d.nets.size() == records);
   for (int i = 0; i < branches; ++i) {
     const auto &s = d.fixed[i + 1];
-    assert(s.layer == "M4" && s.x1 == 0 && s.x2 == 10 && s.y1 == i - 12 && s.y2 == i + 12);
+    // Without SHAPE, drt extends each end by half the width.
+    assert(s.layer == "M4" && s.x1 == -12 && s.x2 == 22 && s.y1 == i - 12 && s.y2 == i + 12);
   }
   for (int i = 0; i < records; ++i) {
     assert(d.cells[i].name == "c" + to_string(i) && d.nets[i].name == "n" + to_string(i));
@@ -129,6 +131,46 @@ void importedObstacles() {
   assert(OCC[2].isFree(732 * KS, 450 * KS, 500 * KS, 0));
 }
 } // namespace
+// OpenROAD's default grid (dbBlock::getGCellTileSize): 15 x the middle of
+// the even-rounded preferred-direction track spacings of routing layers 2-4.
+void defaultGrid(const Library &lib) {
+  const vector<Track> asap7{{"X", "M1", 9, 100, 36}, {"Y", "M1", 9, 100, 36}, {"X", "M2", 9, 100, 36},
+                            {"Y", "M2", 45, 31, 270}, {"Y", "M2", 81, 31, 270}, {"Y", "M2", 117, 31, 270},
+                            {"Y", "M2", 153, 31, 270}, {"Y", "M2", 189, 31, 270}, {"Y", "M2", 225, 31, 270},
+                            {"Y", "M2", 270, 31, 270}, {"X", "M3", 9, 234, 36}, {"Y", "M4", 12, 175, 48}};
+  // M2 averages ceil(8325 / 217) = 39, rounded down to 38: tile 570 (as in ORFS's ASAP7 DEFs).
+  assert(defaultGCellGrid(lib, asap7, {0, 0}, {8407, 8407}, 1000) ==
+         "GCELLGRID X 0 DO 14 STEP 570 ;\nGCELLGRID Y 0 DO 14 STEP 570 ;\n");
+  // Any die origin: the grid starts at the lower-left corner; one cell at least.
+  assert(defaultGCellGrid(lib, asap7, {-1000, 200}, {2000, 500}, 1000) ==
+         "GCELLGRID X -1000 DO 5 STEP 570 ;\nGCELLGRID Y 200 DO 1 STEP 570 ;\n");
+  // Only M1-M3 have tracks: M3's spacing alone (36 x 15).
+  vector<Track> three(asap7.begin(), asap7.end() - 1);
+  assert(defaultGCellGrid(lib, three, {0, 0}, {1080, 1080}, 1000) ==
+         "GCELLGRID X 0 DO 2 STEP 540 ;\nGCELLGRID Y 0 DO 2 STEP 540 ;\n");
+  // No M1 tracks: OpenROAD has no grid either (GRT-701), so none is written.
+  assert(defaultGCellGrid(lib, vector<Track>(asap7.begin() + 2, asap7.end()), {0, 0}, {8407, 8407}, 1000).empty());
+  // Mixed units: 2000 OpenDB units/um, a 1000 units/um DEF. Spacings 78/72/96
+  // DB units, tile 1170, written back as STEP 585 (rounding 39 first gave 570).
+  Library db2000 = lib;
+  db2000.databaseMicrons = 2000;
+  const vector<Track> steps{{"X", "M1", 0, 84, 36}, {"Y", "M2", 0, 77, 39}, {"X", "M3", 0, 84, 36},
+                            {"Y", "M4", 0, 63, 48}};
+  assert(lib.databaseMicrons == 1000 && defaultGCellGrid(lib, steps, {0, 0}, {3000, 3000}, 1000) ==
+                                            "GCELLGRID X 0 DO 5 STEP 570 ;\nGCELLGRID Y 0 DO 5 STEP 570 ;\n");
+  assert(defaultGCellGrid(db2000, steps, {0, 0}, {3000, 3000}, 1000) ==
+         "GCELLGRID X 0 DO 5 STEP 585 ;\nGCELLGRID Y 0 DO 5 STEP 585 ;\n");
+  // A measured zero spacing is a value, not an error: two coincident one-track
+  // M2 patterns average 0, and the middle of 0/36/48 is 36 (tile 540).
+  const vector<Track> zero{{"X", "M1", 0, 84, 36}, {"Y", "M2", 45, 1, 39}, {"Y", "M2", 45, 1, 39},
+                           {"X", "M3", 0, 84, 36}, {"Y", "M4", 0, 63, 48}};
+  assert(defaultGCellGrid(lib, zero, {0, 0}, {3000, 3000}, 1000) ==
+         "GCELLGRID X 0 DO 5 STEP 540 ;\nGCELLGRID Y 0 DO 5 STEP 540 ;\n");
+  // M2 without a preferred-direction (Y) pattern is an OpenROAD error: no grid.
+  const vector<Track> missing{{"X", "M1", 0, 84, 36}, {"X", "M2", 0, 84, 36}, {"X", "M3", 0, 84, 36},
+                              {"Y", "M4", 0, 63, 48}};
+  assert(defaultGCellGrid(lib, missing, {0, 0}, {3000, 3000}, 1000).empty());
+}
 int main(int argc, char **argv) {
   assert(argc == 2);
   orientations();
@@ -136,10 +178,22 @@ int main(int argc, char **argv) {
   Library lib;
   readLef(argv[1], lib);
   readLef(cells, lib);
-  validateTech(lib);
+  buildTechnology(lib, "");
+  defaultGrid(lib);
   macroOrigin(lib);
   parallelRecords(lib);
   chunkedDiagnosticLine(lib);
+  {
+    // Lead cuts keep the diagonal cut spacing to each other: two V1 18 x 18
+    // offset (36, 36) have a 25.5 nm diagonal gap, clear of the 18 nm
+    // spacing but not of the 27 nm diagonal one; (39, 36) clear both.
+    assert(rule::cutDiagonalSpacing[0] == 27 && rule::cutSpacing[0] == 18);
+    brx::io::LayerShapes cuts(rule::cutSpacing[0], 0, {}, rule::cutDiagonalSpacing[0]);
+    cuts.add({"V1", 991, 991, 1009, 1009}, 1);
+    assert(!cuts.clear({"V1", 1027, 1027, 1045, 1045}, 2));
+    assert(cuts.clear({"V1", 1030, 1027, 1048, 1045}, 2));
+    assert(cuts.clear({"V1", 991, 1027, 1009, 1045}, 2)); // aligned: 18 nm
+  }
   assert(lib.layers.at("M4").pitch == 48 && lib.layers.at("V4").type == "CUT");
   const auto &m = lib.masters.at("io_test");
   assert(m.width == 108 && m.height == 270 && m.obs.size() == 1);
@@ -148,6 +202,28 @@ int main(int argc, char **argv) {
   Design d = readDef(path, lib);
   assert(d.gcellPitch[0] == 570 && d.gcellPitch[1] == 600 && d.gcellOrigin[1] == 12 && d.nets.size() == 1 &&
          d.specialNets.count("VDD"));
+  {
+    // Without a GCELLGRID the worker windows follow the grid readDef writes
+    // (ng45 eco/pnr brxfail cases: the old 570 fallback made 3990-unit
+    // workers where check_drc uses 7 x 5700, and closure failed on them).
+    // OpenROAD needs M1 tracks for its grid: add them, drop the GCELLGRID.
+    std::ifstream in(path);
+    string stripped;
+    for (string line; getline(in, line);)
+      if (line.rfind("GCELLGRID", 0) != 0)
+        stripped += line + (line.rfind("DIEAREA", 0) ? "\n" : "\nTRACKS X 0 DO 111 STEP 36 LAYER M1 ;\n");
+    const string bare = "build/test_readers_nogrid.def";
+    std::ofstream(bare) << stripped;
+    Design g = readDef(bare, lib);
+    auto at = g.text.find("GCELLGRID X ");
+    int x0, nx, sx, y0, ny, sy;
+    assert(at != string::npos && std::sscanf(g.text.c_str() + at,
+                                             "GCELLGRID X %d DO %d STEP %d ; GCELLGRID Y %d DO %d STEP %d", &x0,
+                                             &nx, &sx, &y0, &ny, &sy) == 6);
+    assert(sx > 0 && sy > 0 && g.gcellPitch[0] == sx && g.gcellPitch[1] == sy && g.gcellOrigin[0] == x0 &&
+           g.gcellOrigin[1] == y0);
+    std::remove(bare.c_str());
+  }
   assert(d.nets[0].terms[1].first == "u[1]" && d.cells[1].name == "u[1]");
   assert(d.text.substr(d.nets[0].semicolon, 10) == ";\nEND NETS");
   assert(d.rules.at("clocks").empty() && !d.rules.at("power").empty());

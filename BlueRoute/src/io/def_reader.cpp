@@ -2,6 +2,7 @@
 #include "brx/io/reader.hpp"
 #include <limits>
 #include <algorithm>
+#include <cmath>
 #include <omp.h>
 
 namespace brx::io {
@@ -130,12 +131,89 @@ void grid(Reader &r, Design &d, bool global) {
   r.expect(";");
 }
 } // namespace
+// OpenROAD's grid for a block without GCELLGRID (OpenROAD 4589d89a40, the
+// openroad/orfs image): GlobalRouter::initGrid (grt/src/GlobalRouter.cpp:4016)
+// takes a square tile of dbBlock::getGCellTileSize (odb/src/db/dbBlock.cpp:2513):
+// 15 times the middle of the even-rounded average track spacings of routing
+// layers 2, 3 and 4 (or of the top routed layer below 4), where the top
+// routed layer is the last of the leading routing layers with tracks
+// (GlobalRouter::computeMaxRoutingLayer, :5071) and a layer's spacing is its
+// one preferred-direction pattern step, or ceil(span / tracks) over several
+// (dbTrackGrid::getAverageTrackSpacing, odb/src/db/dbTrackGrid.cpp:270, 352).
+// FastRouteCore::updateDbCongestion (grt/src/fastroute/src/FastRoute.cpp:1300)
+// stores max(1, die / tile) cells from the die's lower-left corner, and
+// defout writes them as below (odb/src/defout/defout_impl.cpp:346).
+// All of it is in OpenDB units: the LEF DATABASE MICRONS (1000 without one,
+// lefin.cpp:93), DEF values scaled by the integer dbu / DEF units
+// (definBase::units, defin/definBase.cpp:25); defout converts back by
+// truncating value * DEF units / dbu (defout_impl.h:60).
+string defaultGCellGrid(const Library &lib, const vector<Track> &tracks, Point low, Point high, int defUnits) {
+  const int dbu = lib.databaseMicrons ? lib.databaseMicrons : 1000;
+  const long long scale = defUnits > 0 ? dbu / defUnits : 0;
+  if (scale <= 0)
+    return "";
+  vector<const Layer *> routing;
+  vector<string> names;
+  for (const auto &name : lib.layerOrder)
+    if (lib.layers.at(name).type == "ROUTING") {
+      routing.push_back(&lib.layers.at(name));
+      names.push_back(name);
+    }
+  size_t top = 0;
+  while (top < names.size() && std::any_of(tracks.begin(), tracks.end(),
+                                           [&](const Track &t) { return t.layer == names[top]; }))
+    ++top;
+  // 1-based routing level; -1 where OpenROAD reports an error (no direction
+  // or no preferred-direction pattern). A measured spacing may be 0.
+  auto spacing = [&](size_t level) -> long long {
+    const Layer &l = *routing[level - 1];
+    if (l.direction != "HORIZONTAL" && l.direction != "VERTICAL")
+      return -1;
+    const string axis = l.direction == "HORIZONTAL" ? "Y" : "X";
+    vector<const Track *> patterns;
+    for (const auto &t : tracks)
+      if (t.layer == names[level - 1] && t.axis == axis)
+        patterns.push_back(&t);
+    if (patterns.empty())
+      return -1;
+    long long step;
+    if (patterns.size() == 1)
+      step = patterns[0]->step * scale;
+    else {
+      vector<long long> at;
+      for (auto *t : patterns)
+        for (int i = 0; i < t->count; ++i)
+          at.push_back((t->start + 1LL * i * t->step) * scale);
+      std::sort(at.begin(), at.end());
+      at.erase(std::unique(at.begin(), at.end()), at.end());
+      step = (long long)std::ceil(float(at.back() - at.front()) / at.size());
+    }
+    return step % 2 == 0 ? step : step - 1;
+  };
+  long long tile = 0;
+  if (top >= 4) {
+    std::array<long long, 3> s{spacing(2), spacing(3), spacing(4)};
+    if (*std::min_element(s.begin(), s.end()) >= 0) {
+      std::sort(s.begin(), s.end());
+      tile = s[1] * 15;
+    }
+  } else if (top >= 1)
+    tile = spacing(top) * 15;
+  if (tile <= 0)
+    return "";
+  auto def = [&](long long v) { return std::to_string(int(double(v) * (double(defUnits) / double(dbu)))); };
+  auto count = [&](int lo, int hi) { return std::to_string(std::max(1LL, (hi - lo) * scale / tile)); };
+  return "GCELLGRID X " + def(low.x * scale) + " DO " + count(low.x, high.x) + " STEP " + def(tile) +
+         " ;\nGCELLGRID Y " + def(low.y * scale) + " DO " + count(low.y, high.y) + " STEP " + def(tile) + " ;\n";
+}
 Design readDef(const string &path, const Library &lib) {
   Design d;
   d.text = readText(path);
   Reader r(d.text, path);
   std::set<string> sections;
   bool finished = false, named = false;
+  Point low, high;
+  size_t tracksEnd = string::npos;
   while (!r.eof()) {
     size_t sectionStart = r.position();
     string key = r.take();
@@ -176,11 +254,15 @@ Design readDef(const string &path, const Library &lib) {
         r.error("expected rectangular DIEAREA with lower-left (0 0)");
       d.width = b.x;
       d.height = b.y;
+      low = a;
+      high = b;
       r.expect(";");
       continue;
     }
     if (key == "TRACKS" || key == "GCELLGRID") {
       grid(r, d, key == "GCELLGRID");
+      if (key == "TRACKS")
+        tracksEnd = r.position();
       continue;
     }
     if (key == "PROPERTYDEFINITIONS") {
@@ -202,6 +284,8 @@ Design readDef(const string &path, const Library &lib) {
     r.expect(";");
     if (count < 0)
       r.error("negative " + key + " count");
+    if (key == "NETS")
+      d.firstNet = r.position();
     bool parsed = (key == "COMPONENTS" && readRecords(r, count, d.cells, readCell)) ||
                   (key == "NETS" && readRecords(r, count, d.nets, readNet));
     for (int i = 0; !parsed && i < count; ++i) {
@@ -228,8 +312,28 @@ Design readDef(const string &path, const Library &lib) {
     r.expect("END");
     r.expect(key);
   }
-  if (!finished || !named || !d.width || !d.height || d.units != 1000 || !sections.count("NETS"))
-    r.error("incomplete DEF or units other than 1000 DBU/um");
+  if (!finished || !named || !d.width || !d.height || d.units != dbuPerMicron || !sections.count("NETS"))
+    r.error("incomplete DEF or UNITS differing from the pre-scanned " + std::to_string(dbuPerMicron) + " DBU/um");
+  // OpenROAD's detailed router needs a GCELLGRID: without one, write the grid
+  // OpenROAD would build, in DEF order right after the last TRACKS statement.
+  if (!d.gcellPitch[0] && !d.gcellPitch[1] && tracksEnd != string::npos) {
+    string grid = defaultGCellGrid(lib, d.tracks, low, high, d.units);
+    // The checker's worker windows follow the grid it reads: the one written
+    // here, exactly as if the input had carried it.
+    int x0, nx, sx, y0, ny, sy;
+    if (std::sscanf(grid.c_str(), "GCELLGRID X %d DO %d STEP %d ; GCELLGRID Y %d DO %d STEP %d", &x0, &nx, &sx,
+                    &y0, &ny, &sy) == 6) {
+      d.gcellPitch = {sx, sy};
+      d.gcellOrigin = {x0, y0};
+    }
+    d.text.insert(tracksEnd, grid);
+    for (size_t *offset : {&d.viaInsert, &d.viaCountOffset, &d.viaEntries, &d.firstNet})
+      if (*offset != string::npos && *offset >= tracksEnd)
+        *offset += grid.size();
+    for (auto &n : d.nets)
+      if (n.semicolon >= tracksEnd)
+        n.semicolon += grid.size();
+  }
   return d;
 }
 } // namespace brx::io

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/io/reader.hpp"
+#include "brx/tech.hpp"
 #include <algorithm>
 
 namespace brx::io {
@@ -20,7 +21,7 @@ void readNdr(Reader &r, Design &d, const Library &lib) {
       int width = r.integer();
       if (width <= 0)
         r.error("invalid NDR width in " + name);
-      bool signal = layer.size() == 2 && layer[0] == 'M' && layer[1] >= '1' && layer[1] <= '7';
+      bool signal = physicalLayer(layer) >= 0;
       if (signal && width != it->second.width)
         unsupported = "wire width";
       while (r.peek() != "+" && r.peek() != ";") {
@@ -30,8 +31,8 @@ void readNdr(Reader &r, Design &d, const Library &lib) {
           r.error("negative NDR " + field + " in " + name);
         if (field == "SPACING") {
           d.maxSpacing = std::max(d.maxSpacing, value);
-          if (signal && value > 2 * width)
-            unsupported = "spacing";
+          if (int l = routingLayer(layer); l >= 0)
+            d.ruleSpacing[name][l] = value;
         } else if (field == "DIAGWIDTH" || field == "WIREEXT") {
           if (signal)
             unsupported = field;

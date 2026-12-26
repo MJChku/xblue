@@ -1,27 +1,30 @@
 // Copyright (c) 2026 Jiahui Ye and Jiacheng Ma. Licensed under the MIT License; see LICENSE.
 #include "brx/constructor.hpp"
 #include "brx/physical.hpp"
+#include "brx/refinement.hpp"
 
 void Router::commitPath(Net &N, int netId, const Req &r, const vector<int> &plan, const int *t) {
-  int k = (int)plan.size() - 1;
-  for (int i = 0; i <= k; i++) {
-    int L = plan[i];
-    int A = i == 0 ? r.a0 : t[i - 1];
-    int B = i == k ? (r.kind == 0 ? r.at : r.tt) : t[i + 1];
-    Seg s{L, t[i], min(A, B), max(A, B)};
+  auto run = [&](Seg s) {
     N.segs.push_back(s);
-    OCC[L].add(s.t, s.a - LI[L].pad, s.b + LI[L].pad, netId);
-    if (i < k) {
-      int x, y;
-      Searcher::viaPt(L, t[i], t[i + 1], x, y);
-      addVia(N, netId, max(L, plan[i + 1]), x, y);
-    }
-  }
-  if (r.kind == 1) {
-    int x, y;
-    Searcher::viaPt(plan[k], t[k], r.tt, x, y);
-    addVia(N, netId, max(plan[k], r.Lt), x, y);
-  }
+    OCC[s.L].add(s.t, s.a - LI[s.L].pad, s.b + LI[s.L].pad, netId);
+  };
+  auto jog = [&](Jog j) {
+    N.wjogs.push_back(j);
+    N.wjogAt.push_back(N.segs.size() - 1);
+    // The tracks the jog joins carry its pad in their runs.
+    jogTracks(j, [&](int tr) {
+      bool joined = false;
+      for (size_t i = N.segs.size(); i-- > 0 && !joined;)
+        joined = runAt(N.segs[i], j.L, tr, j.a);
+      if (!joined && tr != j.t1 && tr != j.t2)
+        OCC[j.L].add(tr, j.a - LI[j.L].pad, j.a + LI[j.L].pad, netId);
+    });
+  };
+  auto cut = [&](int kk, int x, int y) { addVia(N, netId, kk, x, y); };
+  if (t == S.t)
+    S.emit(r, plan, run, jog, cut);
+  else
+    Searcher::emitPlain(r, plan, t, run, cut);
 }
 
 void Router::addVia(Net &N, int netId, int kk, int x, int y) {
@@ -53,6 +56,15 @@ void Router::commitTerms(Net &N, int netId, Term &T, const Tgt &g) {
 }
 
 void Router::undoTo(Net &N, int netId, size_t ns, size_t nv) {
+  while (!N.wjogAt.empty() && N.wjogAt.back() >= ns) {
+    Jog j = N.wjogs.back();
+    N.wjogs.pop_back();
+    N.wjogAt.pop_back();
+    jogTracks(j, [&](int tr) {
+      if (tr != j.t1 && tr != j.t2)
+        OCC[j.L].del(tr, j.a - LI[j.L].pad, j.a + LI[j.L].pad, netId);
+    });
+  }
   while (N.segs.size() > ns) {
     Seg s = N.segs.back();
     N.segs.pop_back();
@@ -67,7 +79,7 @@ void Router::undoTo(Net &N, int netId, size_t ns, size_t nv) {
 
 void Router::releaseNet(int netId) {
   Net &N = NETS[netId];
-  if (N.halo) {
+  if (N.halo && !hardNdr(netId)) {
     // coupling halo: claim the neighbouring tracks along this clock/enable net for itself
     for (; N.haloN < N.segs.size(); N.haloN++) {
       const Seg &sg = N.segs[N.haloN];
@@ -79,7 +91,7 @@ void Router::releaseNet(int netId) {
         if (!onTrack(sg.L, t2))
           continue;
         if (OCC[sg.L].isFree(t2, sg.a - P, sg.b + P, netId)) {
-          OCC[sg.L].add(t2, sg.a - P, sg.b + P, netId);
+          OCC[sg.L].add(t2, sg.a - P, sg.b + P, netId, true, true);
           N.haloIv.push_back({sg.L, t2, sg.a - P, sg.b + P});
         } else if (N.ndr) {
           // double spacing: claim the free stretches of the neighbouring track
@@ -87,7 +99,7 @@ void Router::releaseNet(int netId) {
           for (int a = sg.a - P; a < sg.b + P; a += CH) {
             int b = min(a + CH, sg.b + P);
             if (OCC[sg.L].isFree(t2, a, b, netId)) {
-              OCC[sg.L].add(t2, a, b, netId);
+              OCC[sg.L].add(t2, a, b, netId, true, true);
               N.haloIv.push_back({sg.L, t2, a, b});
             }
           }
@@ -119,4 +131,8 @@ void Router::releaseNet(int netId) {
       T.resv.clear();
     }
   }
+  // After the terminal reservations are gone: a halo stretch they covered
+  // would otherwise stay unclaimed.
+  if (hardNdr(netId))
+    brx::claimNdrHalos(netId);
 }

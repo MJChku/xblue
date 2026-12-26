@@ -8,6 +8,8 @@
 bool openBridgeEscape(int id, const vector<Anchor> &starts, const function<bool(const Anchor &)> &join) {
   Router router;
   for (const auto &s : starts) {
+    if (bridgeSpent())
+      return false;
     if (s.terminal < 0)
       continue;
     auto tracks = [](int l, int at) {
@@ -24,8 +26,10 @@ bool openBridgeEscape(int id, const vector<Anchor> &starts, const function<bool(
         if (next < 0 || next >= NL)
           continue;
         for (int target : tracks(next, s.along)) {
+          if (bridgeSpent())
+            return false;
           int x = LI[l].vert ? s.track : target, y = LI[l].vert ? target : s.track;
-          int half = asap7::minLengthNm[next] * KS / 2;
+          int half = rule::minLength[next] * KS / 2;
           if (CUT[max(l, next)].check(x, y, id) >= 0 &&
               router.clearRegion(id, l, s.track, min(target, s.along) - LI[l].pad,
                                  max(target, s.along) + LI[l].pad) &&
@@ -41,6 +45,8 @@ bool openBridgeEscape(int id, const vector<Anchor> &starts, const function<bool(
           CUT[1].check(s.track, column, id) < 0)
         continue;
       for (int row : tracks(2, s.track)) {
+        if (bridgeSpent())
+          return false;
         if (!router.clearRegion(id, 1, column, min(s.track, row) - LI[1].pad,
                                 max(s.track, row) + LI[1].pad) ||
             CUT[2].check(row, column, id) < 0)

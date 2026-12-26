@@ -1,6 +1,6 @@
 # blue-route
 
-blue-route is a detailed router: it turns a placed DEF into a routed DEF with zero DRC markers. Layers, tracks, vias and pins come from the LEF; the design rules are a calibrated rule set per technology. The supported technology today is ASAP7 (7 nm predictive PDK); see Limits.
+blue-route is a detailed router: it turns a placed DEF into a routed DEF with zero DRC markers. Layers, tracks, vias and pins come from the LEF; the design rules are a calibrated rule set per technology. The supported technologies today are ASAP7 (7 nm predictive PDK) and Nangate45 (FreePDK45); see Limits.
 
 It does all of the routing itself:
 
@@ -104,8 +104,9 @@ blue-route is judged with OpenROAD's checker. The checker is not part of this to
 
 ## Current scope and limits
 
-- **One technology so far: ASAP7.** The routing algorithms read the technology from the LEF, but the design-rule set in `src/core/legality.cpp` and `src/legality/` is calibrated against `drt::check_drc` on ASAP7 (line-end and keep-out, spacing, corner spacing, minimum area, cut rules), and the top routing layer is fixed at M7 (`MAXL` in `include/brx/construction_policy.hpp`). A LEF rule it doesn't model stops the run with an error rather than risk an illegal route. Another PDK needs its rule set added and calibrated.
-- **Routing layers M2–M7.** M1 is used only for pin access.
+- **Two technologies so far: ASAP7 and Nangate45.** Layers, tracks, vias, pins and rules come from the LEF at run time, and the rule set is checked against `drt::check_drc` and the KLayout decks on both. A LEF rule it doesn't model stops the run with an error rather than risk an illegal route. Another PDK needs its rules checked first.
+- **Clock nondefault rules.** CTS clock nets keep their NDR (double width and spacing), as TritonRoute does.
+- **Routing layers.** By default, from the layer above the cell pin layer to the top layer whose rules brx models (ASAP7: M2–M7; M1 only for pin access). `--layers` picks the range.
 - **Macros.** Designs with SRAM macros route clean on the ORFS ASAP7 references we test (`riscv32i`, `swerv_wrapper`, `cva6`), but macro pin access has seen less testing than standard cells.
 
 ## How it works
